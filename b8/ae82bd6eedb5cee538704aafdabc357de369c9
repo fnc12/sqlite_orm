@@ -1,0 +1,20 @@
+# Scene
+trueqbit with Claude (Opus 5.5), 2026-11-29: #1631 merged into
+feature/async-storage; GitHub retargeted #1635 to it (#1524), which
+conflicted with fnc12's review fix 377308da.
+
+# Decided
+- trueqbit: merge #1524's branch into #1635 now; #1524 is approved and
+  about to merge into dev.
+- compiler_quirks.h: the base's removal of the gcc 11 paragraph, with this
+  branch's names. async_storage.h: the base's version whole - its run() is
+  the coroutine itself, so the comments naming the quirk went with it.
+- The new async code reads no old macro name; capabilities.h is the quirk's
+  only reader. scripts/pre-commit.sh exit 0, no markers left. Not compiled.
+- trueqbit (b): the AGENTS.md commit 30982a82 stays in #1635, named under
+  Deviations, rather than a pull request of its own. The body now says
+  "Based on #1524" and names the preambles commit under Decided.
+
+# Later
+- "Based on #1524" changes once #1524 merges into dev and GitHub retargets
+  #1635.
