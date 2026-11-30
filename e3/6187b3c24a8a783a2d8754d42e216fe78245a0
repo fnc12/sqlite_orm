@@ -1,0 +1,17 @@
+# Scene
+trueqbit with Claude (Opus 5.5), 2026-11-30: dev merged into
+feature/async-storage (ef47a6f7); trueqbit asked to cascade it into #1635
+and #1636.
+
+# Decided
+- Four conflicts, each dev's content against this branch's renames:
+  dev/builtin/vfs.h (doc-comments vs SQLITE_ORM_PLATFORM_UNIX/WIN),
+  dev/schema/ordinary_table.h (dev's base_table -> ordinary_table rename vs
+  SQLITE_ORM_CPP_DEDUCING_THIS_SUPPORTED), tests/static_tests/row_extractor.cpp
+  (#1634's config include vs SQLITE_ORM_CPP20_LIB_CONCEPTS_SUPPORTED), and
+  the amalgamation, regenerated. Each takes dev's content with this
+  branch's names.
+- Semantic check: the 42 macro names this branch's defines retired
+  (defined on the base, not on 23c26a0a) occur nowhere in dev/, tests/,
+  examples/, docs/, CMake files or the amalgamation after the merge.
+- scripts/pre-commit.sh exit 0. Not compiled; CI's run is the verdict.
