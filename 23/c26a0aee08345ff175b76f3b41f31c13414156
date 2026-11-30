@@ -1,0 +1,15 @@
+# Scene
+trueqbit with Claude (Opus 5.5), 2026-11-30: fnc12's review agent asked on
+compiler_quirks.h:51 whether SQLITE_ORM_INTERNAL_BROKEN_NONTEMPLATE_CONCEPTS
+is needed, though nothing reads it.
+
+# Decided
+- History: d099e60d (2023-03-07) added it for one reader, a
+  requires-constrained stream_sql_escaped() overload; ddee5003 (2023-03-12)
+  replaced both overloads with one and dropped the reader. Both first in
+  v1.8.2, so no release shipped a reader.
+- trueqbit: the reason goes beside the define, a line of the existing
+  comment, since the description is out of sight once merged; a reply on
+  the review comment points to it. Removing the macro, to restore from git
+  when clang 10 rejects the next such constraint, was not taken.
+- scripts/pre-commit.sh exit 0. Not compiled.
