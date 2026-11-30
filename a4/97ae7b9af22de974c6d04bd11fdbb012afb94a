@@ -1,0 +1,10 @@
+# Scene
+trueqbit with Claude (Opus 5.5), 2026-11-30: the last step of the cascade
+of dev through feature/async-storage (ef47a6f7) and #1635 (e36187b3).
+
+# Decided
+- No conflicts. This branch defines no fewer macros than its base, so no
+  name of the merged lines can be stale; SQLITE_ORM_CPP_DEFAULT_COMPARISONS_SUPPORTED
+  keeps its readers in dev/ and tests/.
+- scripts/pre-commit.sh exit 0, the amalgamation unchanged by it. Not
+  compiled; CI's run is the verdict.
