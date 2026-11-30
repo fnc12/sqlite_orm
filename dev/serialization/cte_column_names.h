@@ -1,5 +1,13 @@
 #pragma once
 
+/** @file
+ *  Purpose: name the columns of a CTE.
+ *
+ *  Intention: placed by `docs/internals/source-layout.md`; serves `cte_db_objects.h`, which maps a CTE as a table, and
+ *  the statement serializer, which writes the column list of a CTE; built where CTEs are, from SQLite 3.8.3 with
+ *  `SQLITE_ORM_WITH_CTE`.
+ */
+
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #if (SQLITE_VERSION_NUMBER >= 3008003) && defined(SQLITE_ORM_WITH_CTE)
 #include <functional>  //  std::reference_wrapper
@@ -16,6 +24,7 @@
 #include "../functional/type_traits.h"
 #include "../ast/alias.h"
 #include "../error_code.h"
+#include "../schema/algorithms/column_lookup.h"  //  find_column_name, pick_table
 #include "../schema/column_identifier.h"
 #include "../vocabulary/node_algorithms.h"  // access_column_expression, mapped_type_of_t
 #include "../vocabulary/node_traits.h"

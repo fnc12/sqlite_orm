@@ -5,6 +5,7 @@
  */
 
 #include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 
 // note: clang currently has problems to use constexpr variables in lambdas
 #if defined(SQLITE_ORM_RTREE_SUPPORTED) && SQLITE_VERSION_NUMBER >= 3024000 &&                                         \
@@ -24,8 +25,10 @@ using std::cout, std::endl;
 void sqlite_office() {
     struct DemoIndex {
         int64 id;
-        float minX, maxX;
-        float minY, maxY;
+        float minX;
+        float maxX;
+        float minY;
+        float maxY;
     };
     constexpr orm_table_reference auto demo_index = c<DemoIndex>();
 

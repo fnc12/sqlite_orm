@@ -1,4 +1,5 @@
 #include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 #include <type_traits>  //  std::is_same
 #ifdef SQLITE_ORM_WITH_CPP20_ALIASES
 #include <concepts>  //  same_as
@@ -166,7 +167,7 @@ TEST_CASE("column pointers") {
             from(dbstat_table, dbstat_table("main")));
 #endif
 #ifdef SQLITE_ORM_WITH_CPP20_ALIASES
-        runTest<internal::base_table<DerivedUser, std::false_type>>(make_table<derived_user>("derived_user"));
+        runTest<internal::ordinary_table<DerivedUser, std::false_type>>(make_table<derived_user>("derived_user"));
         runTest<internal::from_t<DerivedUser>>(from<derived_user>());
         runTest<internal::into_t<DerivedUser>>(into<derived_user>());
         runTest<internal::asterisk_t<DerivedUser>>(asterisk<derived_user>());

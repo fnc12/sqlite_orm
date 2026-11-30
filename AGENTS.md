@@ -29,7 +29,7 @@ pointers. License: AGPL for open source, MIT after purchase.
   `docs/plans/` - designs of work in progress, deleted once done ([policy](docs/plans/README.md)).
 
 The main entry points: the storage (`dev/execution/storage.h`, `make_storage()`), the table
-definitions (`dev/schema/table.h`, `make_table()`) and the statement serializer
+definitions (`dev/schema/ordinary_table.h`, `make_table()`) and the statement serializer
 (`dev/serialization/statement_serializer.h`).
 
 ## Header rules
@@ -41,7 +41,8 @@ trait, predicate or algorithm.** The placement test:
 
 - Specialized against something concrete, a node struct or a raw type? → `dev/vocabulary/traits/`
 - Composed from other vocabulary, closed and single-node-scoped? → `dev/vocabulary/algorithms/`
-- Searches or traverses across a collection? → not vocabulary: `dev/schema/algorithms/`
+- Does the answer about an element depend on other elements of a collection, or on the
+  collection as a whole, a table's columns and constraints included? → not vocabulary: `dev/schema/algorithms/`
 
 Complexity never determines the tier. Where nearby code does it differently, nearby code is
 the outlier: follow the doc, and convert the outlier rather than copying it.
@@ -105,6 +106,8 @@ from anywhere else.
   (`node_tuple_for`). No names like "proxy" for plain type computations.
 - Prefer `std::ranges` algorithms, with projections, wherever the code's C++ standard has
   them.
+- Each declaration statement declares one variable or data member, on a line of its own:
+  `float minX;` and `float maxX;` rather than `float minX, maxX;`.
 - Weigh internal design alternatives by what library consumers can observe: their types, call
   sites and diagnostics.
 

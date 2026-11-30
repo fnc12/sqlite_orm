@@ -1,5 +1,6 @@
 #include <catch2/catch_all.hpp>
 #include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 
 #include "prepared_common.h"
 
@@ -413,7 +414,8 @@ TEST_CASE("Prepared select") {
 TEST_CASE("dumping") {
     auto storage = make_storage("");
 
-    std::string value, expected;
+    std::string value;
+    std::string expected;
 
     SECTION("expression") {
         auto expression = select(1);

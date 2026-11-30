@@ -1,7 +1,11 @@
 #pragma once
 
-/** @file The built-in JSON functions https://www.sqlite.org/json1.html, including the aggregate functions
- *        JSON_GROUP_ARRAY() and JSON_GROUP_OBJECT().
+/** @file
+ *  Purpose: define the built-in SQL JSON functions.
+ *
+ *  Intention: a family of built-in SQL functions, as SQLite documents them at https://www.sqlite.org/json1.html, placed
+ *  by `docs/internals/source-layout.md`; its functions are called through `ast/builtin_function.h`, gathered by
+ *  `builtin/functions.h`, and `.claude/skills/add-builtin-function/SKILL.md` adds to it.
  */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
@@ -153,7 +157,7 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
         return {std::tuple<X, Y>{std::forward<X>(x), std::forward<Y>(y)}};
     }
 
-    template<class R, class X, class... Args>
+    template<class R = std::string, class X, class... Args>
     constexpr internal::builtin_function_t<R, internal::json_extract_string, X, Args...> json_extract(X x,
                                                                                                       Args... args) {
         return {std::tuple<X, Args...>{std::forward<X>(x), std::forward<Args>(args)...}};
@@ -249,7 +253,7 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
         return {std::tuple<X>{std::forward<X>(x)}};
     }
 #endif
-    template<class R, class X>
+    template<class R = std::string, class X>
     constexpr internal::builtin_function_t<R, internal::json_quote_string, X> json_quote(X x) {
         return {std::tuple<X>{std::forward<X>(x)}};
     }
@@ -342,7 +346,7 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
         return internal::json_array_length.template operator()<R>(std::move(args)...);
     }
 
-    template<class R, class... Args>
+    template<class R = std::string, class... Args>
     constexpr auto json_extract(Args... args) {
         return internal::json_extract.template operator()<R>(std::move(args)...);
     }
@@ -410,7 +414,7 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      */
     inline constexpr orm_builtin_function auto json_pretty = internal::json_pretty;
 #endif
-    template<class R, class X>
+    template<class R = std::string, class X>
     constexpr auto json_quote(X x) {
         return internal::json_quote.template operator()<R>(std::move(x));
     }
