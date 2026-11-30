@@ -1,5 +1,12 @@
 #pragma once
 
+/** @file
+ *  Purpose: represent a common table expression as a table.
+ *
+ *  Intention: placed by `docs/internals/source-layout.md`; gathered with the schema's database objects by
+ *  `cte_db_objects.h`.
+ */
+
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #if (SQLITE_VERSION_NUMBER >= 3008003) && defined(SQLITE_ORM_WITH_CTE)
 #include <string>  //  std::string
@@ -34,7 +41,7 @@ namespace sqlite_orm::internal {
 
     /**
      *  This class captures various properties and aspects of a subselect's column expression,
-     *  and is used as a proxy in base_table<>.
+     *  and is used as a proxy in ordinary_table<>.
      *
      *  Named after CTEs, the only subselects mapped as a table so far.
      */

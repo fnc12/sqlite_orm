@@ -17,6 +17,7 @@
  *  Note: pointers are only accessible within application code, and therefore unleakable.
  */
 #include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 #if SQLITE_VERSION_NUMBER >= 3020000
 #define ENABLE_THIS_EXAMPLE
 #endif
@@ -176,7 +177,8 @@ int main() {
     // function comparing two error_code objects
     struct equal_error_code_fn {
         bool operator()(ecode_arg pv1, ecode_arg pv2) const {
-            const error_code *ec1 = pv1, *ec2 = pv2;
+            const error_code* ec1 = pv1;
+            const error_code* ec2 = pv2;
             if (ec1 && ec2) {
                 return *ec1 == *ec2;
             }

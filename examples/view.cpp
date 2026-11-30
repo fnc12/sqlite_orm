@@ -13,6 +13,7 @@
 #include <cstdio>  // std::remove
 #include <iostream>
 #include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 #include <string>
 
 #ifdef SQLITE_ORM_WITH_VIEW
@@ -25,7 +26,7 @@ using std::cout;
 using std::endl;
 using std::string;
 
-// Base tables
+// Ordinary tables
 struct[[= "employee"_orm_name]] Employee {
     [[= primary_key()]] int64 id;
     [[= collate_nocase()]] std::string name;
@@ -73,7 +74,7 @@ inline constexpr orm_table_reference auto employee_detail = c<EmployeeDetail>();
 inline auto initStorage(const std::string& path) {
     return make_storage(
         path,
-        // Define base tables
+        // Define ordinary tables
         make_table<department>(),
         make_table<employee>(foreign_key(&Employee::department_id).references(&Department::id)),
 

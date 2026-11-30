@@ -2,6 +2,7 @@
 #include <array>
 #include <catch2/catch_all.hpp>
 #include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 #include <tuple>
 #include <type_traits>
 
@@ -245,7 +246,8 @@ TEST_CASE("bindables") {
 
 #if SQLITE_VERSION_NUMBER >= 3020000
     SECTION("bindable_pointer") {
-        string value, expected;
+        string value;
+        string expected;
         context.replace_bindable_with_question = false;
 
         SECTION("null by itself") {
