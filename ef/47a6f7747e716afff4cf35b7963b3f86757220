@@ -1,0 +1,17 @@
+# Scene
+trueqbit with Claude (Opus 5.5), 2026-11-30: #1524 approved by trueqbit on
+377308da (fnc12's fix of the 14 review points); dev eleven merges ahead.
+
+# Decided
+- trueqbit: merge dev into #1524 before it lands, and cascade into #1635
+  and #1636 stacked on it.
+- Trial merge first in a throwaway worktree: no conflicts, every include of
+  #1524's files resolves after dev's renames, the eight async tests and
+  examples already include sqlite_orm_config.h (#1634's rule), no
+  multi-variable declarations (#1625's rule), dev changed nothing under
+  .github/ or scripts/.
+- scripts/pre-commit.sh exit 0; the regenerated amalgamation equals git's
+  auto-merge byte for byte. Not compiled; CI's run on the push is the
+  verdict (commits.md: a merge of the main line).
+- trueqbit's approval stands: the merge brings only commits reviewed in
+  their own pull requests.
