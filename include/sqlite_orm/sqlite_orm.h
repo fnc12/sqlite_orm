@@ -1,8 +1,7 @@
 #pragma once
 
 /** @file
- *  Purpose: suspend, for sqlite_orm's headers, the compiler warnings and the `min`/`max` macros of Windows headers
- *  that would interfere with them.
+ *  Purpose: suspend, for sqlite_orm's headers, the compiler warnings and the macros of operating system headers.
  *
  *  Intention: paired with `epilogue.h`, which restores them; both variants of <sqlite_orm/sqlite_orm.h> place it first.
  */
@@ -83,21 +82,13 @@ __pragma(push_macro("max"))
 #pragma once
 
 /** @file
- *  Purpose: gather the public configuration, macros only.
+ *  Purpose: gather the public configuration.
  *
- *  Intention: gathers one header per tier:
- *  - `toolchain/language_features.h`, the C++ language features;
- *  - `toolchain/stdlib_features.h`, the C++ standard library features;
- *  - `toolchain/compiler.h` and `toolchain/platform.h`, the compiler and the platform;
- *  - `sqlite3/sqlite3_config.h`, the SQLite features;
- *  - `capabilities.h`, sqlite_orm's capabilities;
- *  - `toolchain/compiler_quirks.h`, the internal tier: published only because the tiers above rest on it, and subject
- *    to change without notice.
- *  `internal_macros.h` builds sqlite_orm's own spelling on the tiers, and `toolchain/check_prerequisites.h`, outside
- *  them, rejects a toolchain short of C++17.
+ *  Intention: each of its tiers has a header of its own, which names the tier; `internal_macros.h` builds sqlite_orm's
+ *  own spelling on it.
  *
- *  Published as <sqlite_orm/sqlite_orm_config.h> for consumers of the named module, which cannot export macros:
- *  include it ahead of `import sqlite_orm;` and `import std;`.
+ *  Published, macros only, as <sqlite_orm/sqlite_orm_config.h> for consumers of the named module, which cannot export
+ *  macros: include it ahead of `import sqlite_orm;` and `import std;`.
  *  The standard permits either order, but GCC rejects including it after either import: it does not merge
  *  the standard library's inline definitions from `<version>` with those reachable from the module
  *  [see https://gcc.gnu.org/bugzilla/show_bug.cgi?id=99000].
@@ -110,8 +101,7 @@ __pragma(push_macro("max"))
 // #include "capabilities.h"
 
 /** @file
- *  Purpose: tell which optional features sqlite_orm offers with the C++ language, standard library, platform and
- *  SQLite in use.
+ *  Purpose: define, in one place, the guards of sqlite_orm's major features.
  *
  *  Intention: the capabilities tier of the configuration gathered by `config.h`, built on the other tiers;
  *  sqlite_orm's headers and its consumers test `SQLITE_ORM_WITH_*` for a feature.
@@ -206,9 +196,8 @@ __pragma(push_macro("max"))
  *  Purpose: detect the C++ core language features sqlite_orm can use.
  *
  *  Intention: the language tier of the configuration gathered by `config.h`, read from the feature-test macros
- *  `__cpp_*` and from `__cplusplus`, and amended where a compiler supports a feature it does not report;
- *  `compiler_quirks.h`, `stdlib_features.h` and `capabilities.h` build on it. Its macros are named
- *  `SQLITE_ORM_CPP_<feature>_SUPPORTED`, after the standard's prefix `__cpp_`.
+ *  `__cpp_*` and from `__cplusplus`; `compiler_quirks.h`, `stdlib_features.h` and `capabilities.h` build on it. Its
+ *  macros are named `SQLITE_ORM_CPP_<feature>_SUPPORTED`, after the standard's prefix `__cpp_`.
  */
 
 #if __cpp_generic_lambdas >= 201707L
@@ -285,11 +274,10 @@ __pragma(push_macro("max"))
 // #include "toolchain/platform.h"
 
 /** @file
- *  Purpose: identify the platform sqlite_orm is built for.
+ *  Purpose: identify the platform sqlite_orm is used on.
  *
  *  Intention: the platform tier of the configuration gathered by `config.h`; `capabilities.h` builds on it. Its macros
- *  are named `SQLITE_ORM_PLATFORM_<platform>`; `SQLITE_ORM_PLATFORM_UNIX` accompanies each platform but Windows, and an
- *  unknown platform stops the build.
+ *  are named `SQLITE_ORM_PLATFORM_<platform>`.
  */
 
 #if defined(_WIN32)
@@ -333,9 +321,9 @@ __pragma(push_macro("max"))
  *  Purpose: detect the C++ standard library features sqlite_orm can use.
  *
  *  Intention: the standard library tier of the configuration gathered by `config.h`, read from the feature-test macros
- *  `__cpp_lib_*` of `<version>`, and from the language features and compiler quirks a library feature needs;
- *  `capabilities.h` builds on it. Its macros are named `SQLITE_ORM_CPPxx_LIB_<feature>_SUPPORTED`, after the
- *  standard's prefix `__cpp_lib_` and the standard the feature came with.
+ *  `__cpp_lib_*` of `<version>`; `capabilities.h` builds on it. Its macros are named
+ *  `SQLITE_ORM_CPPxx_LIB_<feature>_SUPPORTED`, after the standard's prefix `__cpp_lib_` and the standard the feature
+ *  came with.
  */
 
 // #include "compiler_quirks.h"
@@ -344,8 +332,8 @@ __pragma(push_macro("max"))
  *  Purpose: work around the compiler defects sqlite_orm's own code meets.
  *
  *  Intention: the internal tier of the configuration gathered by `config.h`: published only because
- *  `stdlib_features.h` and `capabilities.h` rest on it, and subject to change without notice. Keyed on `compiler.h` and
- *  `language_features.h`; sqlite_orm's headers test `SQLITE_ORM_INTERNAL_BROKEN_*` to choose a workaround.
+ *  `stdlib_features.h` and `capabilities.h` rest on it, and subject to change without notice; sqlite_orm's headers
+ *  test `SQLITE_ORM_INTERNAL_BROKEN_*` to choose a workaround.
  */
 
 // #include "compiler.h"
@@ -409,6 +397,7 @@ __pragma(push_macro("max"))
 // clang 10 chokes on concepts that don't depend on template parameters;
 // when it tries to instantiate an expression in a requires expression, which results in an error,
 // the compiler reports an error instead of dismissing the templated function.
+// Kept while clang 10 is supported, also where no code reads it at the moment.
 #if defined(SQLITE_ORM_CPP_CONCEPTS_SUPPORTED) && (defined(__clang__) && (__clang_major__ == 10))
 #define SQLITE_ORM_INTERNAL_BROKEN_NONTEMPLATE_CONCEPTS
 #endif
@@ -421,9 +410,6 @@ __pragma(push_macro("max"))
 // which breaks any type with a non-trivial move constructor, e.g. a `std::string` in its small-buffer state
 // in `co_await storage.insert(User{...})`.
 // Verified broken with 11.4 and 12.5, verified fixed with 13.4.
-// gcc 11 also initializes a pack init-capture bytewise and relocates bytewise a closure passed as a coroutine
-// parameter, with the same effect on captured strings; `bind_arguments()` and `async_storage::run()` in
-// `execution/async_storage.h` avoid both, with a tuple and by moving the closure to the heap.
 #if defined(SQLITE_ORM_COMPILER_GNU_GCC) && (__GNUC__ < 13)
 #define SQLITE_ORM_INTERNAL_BROKEN_COROUTINE_TEMPORARIES
 #endif
@@ -518,11 +504,10 @@ __pragma(push_macro("max"))
 #pragma once
 
 /** @file
- *  Purpose: provide the macros sqlite_orm's own code is spelled with: module export, keywords and attributes
- *  depending on the language version, and the suppression of compiler diagnostics.
+ *  Purpose: provide the macros sqlite_orm's own code is spelled with.
  *
- *  Intention: builds on the configuration of `config.h`, outside the published <sqlite_orm/sqlite_orm_config.h>;
- *  both variants of <sqlite_orm/sqlite_orm.h> place it right after `config.h`.
+ *  Intention: outside the published <sqlite_orm/sqlite_orm_config.h>; both variants of <sqlite_orm/sqlite_orm.h> place
+ *  it right after `config.h`.
  */
 
 // #include "config.h"
@@ -1510,7 +1495,11 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 }
 #pragma once
 
-/** @file Quoting and escaping of SQL text: identifiers, string and blob literals.
+/** @file
+ *  Purpose: quote identifiers and string literals for SQL text.
+ *
+ *  Intention: public, exported by the named module; the statement serializer, its helpers and the storage quote through
+ *  it.
  */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
@@ -1536,6 +1525,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
     /** 
      *  Quote the given string value using single quotes,
      *  escape containing single quotes by doubling them.
+     *
+     *  https://www.sqlite.org/lang_expr.html#literal_values_constants_
      */
     inline std::string quote_string_literal(std::string v) {
         constexpr char quoteChar = '\'';
@@ -1543,8 +1534,9 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
     }
 
     /** 
-     *  Quote the given string value using single quotes,
-     *  escape containing single quotes by doubling them.
+     *  Quote the given hexadecimal text as a BLOB literal, `x'...'`; the text is written as it is given.
+     *
+     *  https://www.sqlite.org/lang_expr.html#literal_values_constants_
      */
     inline std::string quote_blob_literal(std::string v) {
         constexpr char quoteChar = '\'';
@@ -1554,6 +1546,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
     /** 
      *  Quote the given identifier using double quotes,
      *  escape containing double quotes by doubling them.
+     *
+     *  https://www.sqlite.org/lang_keywords.html
      */
     inline std::string quote_identifier(std::string identifier) {
         constexpr char quoteChar = '"';
@@ -2107,6 +2101,13 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
  */
 
 // #include "schema/column.h"
+
+/** @file
+ *  Purpose: represent a column of a table.
+ *
+ *  Intention: a node header of `schema/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary axes
+ *  in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
+ */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #include <optional>  //  std::optional
@@ -3373,6 +3374,9 @@ namespace sqlite_orm::internal {
     template<class... Op>
     struct column_constraints;
 
+    template<class... Cs>
+    struct insertable_table_definition;
+
     struct table_identifier;
 
     template<class T, class F>
@@ -3726,10 +3730,10 @@ namespace sqlite_orm::internal {
     using is_hidden_column = std::bool_constant<is_hidden_column_v<T>>;
 
     template<class T>
-    extern const bool is_base_table_v;
+    extern const bool is_ordinary_table_v;
 
     template<class T>
-    using is_base_table = std::bool_constant<is_base_table_v<T>>;
+    using is_ordinary_table = std::bool_constant<is_ordinary_table_v<T>>;
 
     template<class T>
     extern const bool is_view_v;
@@ -3766,7 +3770,7 @@ namespace sqlite_orm::internal {
      *
      *  Note: there is deliberately no `is_table_primary_key` counterpart. A table-level PRIMARY KEY is
      *  `is_primary_key_v` and not `is_column_primary_key_v`, and the asymmetry is load-bearing: admitting a
-     *  column PRIMARY KEY among the table elements is what lets `validate_base_table_definition()` diagnose it
+     *  column PRIMARY KEY among the table elements is what lets `validate_ordinary_table_definition()` diagnose it
      *  as an empty table primary key rather than as an unrecognized table element.
      */
     template<class T>
@@ -5452,14 +5456,19 @@ namespace sqlite_orm::internal {
     using is_statement_clause = is_select_clause<T>;
 }
 
-// #include "algorithms/column_field_types.h"
+// #include "algorithms/column_fields.h"
 
 /** @file
- *  Purpose: compute the types that go with the fields of columns.
+ *  Purpose: compute the fields of columns and the types that go with them.
  *
  *  Intention: an algorithm of the vocabulary layer, whose rules `docs/internals/vocabulary-layer.md` holds; composes
  *  the grammar traits and the projections over the elements of a table definition.
  */
+
+#ifndef SQLITE_ORM_IMPORT_STD_MODULE
+#include <tuple>  //  std::make_tuple, std::get
+#include <utility>  //  std::index_sequence
+#endif
 
 // #include "../../functional/mpl/convenience.h"
 
@@ -5609,6 +5618,83 @@ namespace sqlite_orm::internal {
 
 // #include "../node_traits.h"
 
+// #include "index_filters.h"
+
+/** @file
+ *  Purpose: find the positions of the nodes in a tuple that match a trait.
+ *
+ *  Intention: an algorithm of the vocabulary layer, whose rules `docs/internals/vocabulary-layer.md` holds; composes
+ *  the grammar and field traits into index sequences over the elements of a table, the database objects of a schema
+ *  or a flattened expression.
+ */
+
+// #include "../../functional/mpl/convenience.h"
+
+// #include "../../functional/tuple_helper/tuple_filter.h"
+
+// #include "../node_traits.h"
+
+// #include "field_predicates_fwd.h"
+//  is_bindable
+
+// Filters over the columns of a table or view definition
+namespace sqlite_orm::internal {
+    template<class Elements>
+    using col_index_sequence_of = filter_tuple_sequence_t<Elements, is_column>;
+
+    template<class Elements, class F>
+    using col_index_sequence_with_field_type = filter_tuple_sequence_t<Elements,
+                                                                       check_if_is_type<F>::template fn,
+                                                                       field_type_t,
+                                                                       filter_tuple_sequence_t<Elements, is_column>>;
+
+    template<class Elements, template<class...> class TraitFn>
+    using col_index_sequence_with = filter_tuple_sequence_t<Elements,
+                                                            check_if_has<TraitFn>::template fn,
+                                                            constraints_type_t,
+                                                            filter_tuple_sequence_t<Elements, is_column>>;
+
+    template<class Elements, template<class...> class TraitFn>
+    using col_index_sequence_excluding = filter_tuple_sequence_t<Elements,
+                                                                 check_if_has_not<TraitFn>::template fn,
+                                                                 constraints_type_t,
+                                                                 filter_tuple_sequence_t<Elements, is_column>>;
+
+    template<class Elements>
+    using hidden_col_index_sequence_of = filter_tuple_sequence_t<Elements, is_hidden_column>;
+
+    template<class Elements, class F>
+    using all_col_index_sequence_with_field_type = filter_tuple_sequence_t<
+        Elements,
+        check_if_is_type<F>::template fn,
+        field_type_t,
+        filter_tuple_sequence_t<Elements, mpl::disjunction_fn<is_column, is_hidden_column>::template fn>>;
+}
+
+// Filters over the database objects of a schema
+namespace sqlite_orm::internal {
+    /**
+     *  The positions of the ordinary tables in a tuple of database objects.
+     */
+    template<class DBOs>
+    using ordinary_tables_index_sequence = filter_tuple_sequence_t<DBOs, is_ordinary_table>;
+
+#ifdef SQLITE_ORM_WITH_VIEW
+    /**
+     *  The positions of the views in a tuple of database objects.
+     */
+    template<class DBOs>
+    using views_index_sequence = filter_tuple_sequence_t<DBOs, is_view>;
+#endif
+}
+
+// Filters over the nodes of an expression, as flattened by `node_tuple`
+namespace sqlite_orm::internal {
+    template<class Nodes>
+    using bindable_index_sequence_of = filter_tuple_sequence_t<Nodes, is_bindable>;
+}
+//  col_index_sequence_of
+
 namespace sqlite_orm::internal {
     /**
      *  The field types of a table definition's columns, in column order.
@@ -5622,6 +5708,19 @@ namespace sqlite_orm::internal {
     template<class Table>
     using column_field_expressions_t =
         transform_tuple<filter_tuple_t<elements_type_t<Table>, is_column>, member_pointer_type_t>;
+
+    template<class Elements, size_t... Idx>
+    auto get_table_column_fields(const Elements& elements, std::index_sequence<Idx...>) {
+        return std::make_tuple(std::get<Idx>(elements).member_pointer...);
+    }
+
+    /**
+     *  Return a tuple of the member pointers of all columns of a table.
+     */
+    template<class Table>
+    auto get_table_column_fields(const Table& table) {
+        return get_table_column_fields(table.elements, col_index_sequence_of<elements_type_t<Table>>{});
+    }
 }
 
 // #include "algorithms/ddl_predicates.h"
@@ -5679,13 +5778,13 @@ namespace sqlite_orm::internal {
                                                T>;
 
     template<class T>
-    using is_base_table_constraint = mpl::invoke_t<
+    using is_ordinary_table_constraint = mpl::invoke_t<
         mpl::disjunction<check_if<is_primary_key>, check_if<is_foreign_key>, check_if<is_unique>, check_if<is_check>>,
         T>;
 
     template<class T>
-    using is_base_table_element_or_constraint =
-        mpl::invoke_t<mpl::disjunction<check_if<is_column>, check_if<is_base_table_constraint>>, T>;
+    using is_ordinary_table_element_or_constraint =
+        mpl::invoke_t<mpl::disjunction<check_if<is_column>, check_if<is_ordinary_table_constraint>>, T>;
 
 #ifdef SQLITE_ORM_FTS5_SUPPORTED
     template<class T>
@@ -5718,7 +5817,7 @@ namespace sqlite_orm::internal {
      *  Whether a node is a database object definition - an admissible schema element of a storage definition.
      */
     template<class T>
-    using is_database_object = mpl::invoke_t<mpl::disjunction<check_if<is_base_table>,
+    using is_database_object = mpl::invoke_t<mpl::disjunction<check_if<is_ordinary_table>,
                                                               check_if<is_view>,
                                                               check_if<is_virtual_table>,
                                                               check_if<is_index>,
@@ -5898,62 +5997,6 @@ namespace sqlite_orm::internal {
 
 // #include "algorithms/index_filters.h"
 
-/** @file
- *  Purpose: find the positions of the nodes in a tuple that match a trait.
- *
- *  Intention: an algorithm of the vocabulary layer, whose rules `docs/internals/vocabulary-layer.md` holds; composes
- *  the grammar and field traits into index sequences over the elements of a table or a flattened expression.
- */
-
-// #include "../../functional/mpl/convenience.h"
-
-// #include "../../functional/tuple_helper/tuple_filter.h"
-
-// #include "../node_traits.h"
-
-// #include "field_predicates_fwd.h"
-//  is_bindable
-
-// Filters over the columns of a table or view definition
-namespace sqlite_orm::internal {
-    template<class Elements>
-    using col_index_sequence_of = filter_tuple_sequence_t<Elements, is_column>;
-
-    template<class Elements, class F>
-    using col_index_sequence_with_field_type = filter_tuple_sequence_t<Elements,
-                                                                       check_if_is_type<F>::template fn,
-                                                                       field_type_t,
-                                                                       filter_tuple_sequence_t<Elements, is_column>>;
-
-    template<class Elements, template<class...> class TraitFn>
-    using col_index_sequence_with = filter_tuple_sequence_t<Elements,
-                                                            check_if_has<TraitFn>::template fn,
-                                                            constraints_type_t,
-                                                            filter_tuple_sequence_t<Elements, is_column>>;
-
-    template<class Elements, template<class...> class TraitFn>
-    using col_index_sequence_excluding = filter_tuple_sequence_t<Elements,
-                                                                 check_if_has_not<TraitFn>::template fn,
-                                                                 constraints_type_t,
-                                                                 filter_tuple_sequence_t<Elements, is_column>>;
-
-    template<class Elements>
-    using hidden_col_index_sequence_of = filter_tuple_sequence_t<Elements, is_hidden_column>;
-
-    template<class Elements, class F>
-    using all_col_index_sequence_with_field_type = filter_tuple_sequence_t<
-        Elements,
-        check_if_is_type<F>::template fn,
-        field_type_t,
-        filter_tuple_sequence_t<Elements, mpl::disjunction_fn<is_column, is_hidden_column>::template fn>>;
-}
-
-// Filters over the nodes of an expression, as flattened by `node_tuple`
-namespace sqlite_orm::internal {
-    template<class Nodes>
-    using bindable_index_sequence_of = filter_tuple_sequence_t<Nodes, is_bindable>;
-}
-
 // #include "algorithms/operand_predicates.h"
 
 /** @file
@@ -6068,6 +6111,12 @@ namespace sqlite_orm::internal {
 // #include "../vocabulary/traits/grammar_traits_fwd.h"
 // Included to specialize traits
 // #include "column_identifier.h"
+
+/** @file
+ *  Purpose: identify a column by its name.
+ *
+ *  Intention: a base of the column definitions in `schema/`.
+ */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #include <string>  //  std::string
@@ -6236,6 +6285,8 @@ namespace sqlite_orm::internal {
 SQLITE_ORM_EXPORT namespace sqlite_orm {
     /**
      *  Factory function for a column definition from a member object pointer of the object to be mapped.
+     *
+     *  https://www.sqlite.org/lang_createtable.html#tablecoldef
      */
     template<class M, class... Op, internal::satisfies<std::is_member_object_pointer, M> = true>
     internal::column_t<M, internal::empty_setter, Op...>
@@ -6249,6 +6300,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
     /**
      *  Factory function for a column definition from "setter" and "getter" member function pointers of the object to be mapped.
+     *
+     *  https://www.sqlite.org/lang_createtable.html#tablecoldef
      */
     template<class G,
              class S,
@@ -6267,6 +6320,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
     /**
      *  Factory function for a column definition from "getter" and "setter" member function pointers of the object to be mapped.
+     *
+     *  https://www.sqlite.org/lang_createtable.html#tablecoldef
      */
     template<class G,
              class S,
@@ -6335,7 +6390,14 @@ namespace sqlite_orm::internal {
 }
 #endif
 
-// #include "schema/table.h"
+// #include "schema/ordinary_table.h"
+
+/** @file
+ *  Purpose: represent an ordinary table.
+ *
+ *  Intention: a node header of `schema/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary axes
+ *  in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
+ */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #include <string>  //  std::string
@@ -6583,6 +6645,13 @@ namespace sqlite_orm::internal {
 //  sqlite_orm::make_column
 // #include "constraints/generated_always.h"
 
+/** @file
+ *  Purpose: represent the constraint that makes a column generated.
+ *
+ *  Intention: a node header of `schema/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary axes
+ *  in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
+ */
+
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #include <utility>  //  std::move
 #endif
@@ -6634,11 +6703,17 @@ namespace sqlite_orm::internal {
 
 SQLITE_ORM_EXPORT namespace sqlite_orm {
 #if SQLITE_VERSION_NUMBER >= 3031000
+    /**
+     *  https://www.sqlite.org/gencol.html
+     */
     template<class T>
     constexpr internal::generated_always_t<T> generated_always_as(T expression) {
         return {true, internal::basic_generated_always::storage_type::not_specified, std::move(expression)};
     }
 
+    /**
+     *  https://www.sqlite.org/gencol.html
+     */
     template<class T>
     constexpr internal::generated_always_t<T> as(T expression) {
         return {false, internal::basic_generated_always::storage_type::not_specified, std::move(expression)};
@@ -6647,6 +6722,13 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 }
 
 // #include "dbo_name.h"
+
+/** @file
+ *  Purpose: name a database object by an annotation on its mapped class.
+ *
+ *  Intention: read through C++26 reflection by the reflecting factories of the table, view and virtual table headers in
+ *  `schema/`.
+ */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #ifdef SQLITE_ORM_CPP_REFLECTION_SUPPORTED
@@ -6755,14 +6837,18 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
 // #include "table_base.h"
 
+/** @file
+ *  Purpose: define what the different kinds of tables have in common.
+ *
+ *  Intention: a base of the ordinary table, view, virtual table and CTE nodes in `schema/`.
+ */
+
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #include <functional>  //  std::invoke
 #include <string>  //  std::string
 #include <tuple>  // std::tuple, std::tuple_size
-#include <type_traits>  //  std::is_member_pointer, std::remove_cvref
+#include <type_traits>  //  std::is_member_pointer
 #endif
-
-// #include "../functional/cxx_polyfill/type_traits.h"
 
 // #include "../functional/field_of.h"
 
@@ -6852,6 +6938,12 @@ namespace sqlite_orm::internal {
 // #include "column_identifier.h"
 
 // #include "table_identifier.h"
+
+/** @file
+ *  Purpose: identify a table, in the wide sense, by its name.
+ *
+ *  Intention: a base of the ordinary table, view, virtual table and CTE nodes in `schema/`.
+ */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #include <string>  //  std::string
@@ -6953,7 +7045,7 @@ namespace sqlite_orm::internal {
     };
 
     /** 
-     *  Encapsulates table elements, i.e. columns and constraints for a type of table that can have a primary key - base tables and usually virtual tables -,
+     *  Encapsulates table elements, i.e. columns and constraints for a type of table that can have a primary key - ordinary tables and usually virtual tables -,
      *  and provides additional methods to those of a generic table definition in order to deal with primary key columns.
      */
     template<class... Cs>
@@ -6967,7 +7059,7 @@ namespace sqlite_orm::internal {
         template<class L>
         void visit_table_primary_key(L&& lambda) const {
             using pk_index_sequence = filter_tuple_sequence_t<elements_type, is_primary_key>;
-            // note: already checked in `validate_base_table_definition()`
+            // note: already checked in `validate_ordinary_table_definition()`
             static_assert(pk_index_sequence::size() <= 1);
             // note: we use the tuple iteration function for simplicity, even if we know there is at most one primary key
             iterate_tuple(this->elements, pk_index_sequence{}, lambda);
@@ -7023,54 +7115,8 @@ namespace sqlite_orm::internal {
         }
     };
 
-    template<class... Cs, class G, class S>
-    bool table_primary_key_contains([[maybe_unused]] const insertable_table_definition<Cs...>& definition,
-                                    [[maybe_unused]] const column_field<G, S>& column) {
-        bool res = false;
-        // note: though `visit_table_primary_key()` does no work if a column primary key exists, we try to save the compiler some work with this check up front
-        if constexpr (/*bool hasNoColumnPK =*/!insertable_table_definition<Cs...>::template count_of_columns_with<
-                      is_primary_key>()) {
-            definition.visit_table_primary_key([&column, &res](auto& primaryKey) {
-                using colrefs_tuple = decltype(primaryKey._columns);
-                using same_type_index_sequence =
-                    filter_tuple_sequence_t<colrefs_tuple,
-                                            check_if_is_type<member_field_type_t<G>>::template fn,
-                                            member_field_type_t>;
-                iterate_tuple(primaryKey._columns, same_type_index_sequence{}, [&res, &column](auto& memberPointer) {
-                    if (compare_fields(memberPointer, column.member_pointer) ||
-                        compare_fields(memberPointer, column.setter)) {
-                        res = true;
-                    }
-                });
-            });
-        }
-        return res;
-    }
-
-    template<class... Cs, class G, class S>
-    bool is_single_table_primary_key([[maybe_unused]] const insertable_table_definition<Cs...>& definition,
-                                     [[maybe_unused]] const column_field<G, S>& column) {
-        bool res = false;
-        // note: though `visit_table_primary_key()` does no work if a column primary key exists, we try to save the compiler some work with this check up front
-        if constexpr (/*bool hasNoColumnPK =*/!insertable_table_definition<Cs...>::template count_of_columns_with<
-                      is_primary_key>()) {
-            definition.visit_table_primary_key([&column, &res](auto& primaryKey) {
-                // note: use `decltype(primaryKey)` instead of `decltype(primaryKey.columns)` otherwise msvc 141 chokes on the `if constexpr` below
-                using colrefs_tuple = columns_tuple_t<polyfill::remove_cvref_t<decltype(primaryKey)>>;
-                if constexpr (std::tuple_size<colrefs_tuple>::value == 1) {
-                    auto& memberPointer = std::get<0>(primaryKey._columns);
-                    if (compare_fields(memberPointer, column.member_pointer) ||
-                        compare_fields(memberPointer, column.setter)) {
-                        res = true;
-                    }
-                }
-            });
-        }
-        return res;
-    }
-
     /**
-     *  Mixin for a base table, providing methods used to access a mapped object's member variables for insertion.
+     *  Mixin for an ordinary table, providing methods used to access a mapped object's member variables for insertion.
      *  
      *  Implementation note: it is provided as a mixin to reduce the number of involved template parameters,
      *  which is possible in C++23 mode for 'getters'.
@@ -7124,11 +7170,11 @@ SQLITE_ORM_EXPORT namespace sqlite_orm { struct table_xinfo; }
 
 namespace sqlite_orm::internal {
     /** 
-     *  Encapsulates base table elements, i.e. columns and constraints for a base table,
+     *  Encapsulates ordinary table elements, i.e. columns and constraints for an ordinary table,
      *  and provides additional methods to those of a generic table definition in order to deal with foreign key and generated columns.
      */
     template<class... Cs>
-    struct base_table_definition : insertable_table_definition<Cs...> {
+    struct ordinary_table_definition : insertable_table_definition<Cs...> {
         using definition_base_type = insertable_table_definition<Cs...>;
         using elements_type = elements_type_t<definition_base_type>;
 
@@ -7174,27 +7220,30 @@ namespace sqlite_orm::internal {
     };
 
     /**
-     *  Represents a base table, i.e. a table that actually stores data (as opposed to views and other virtual tables).
+     *  An ordinary table, whose rows SQLite itself stores; a view's rows are computed by its select, a virtual table's
+     *  are provided by its module.
+     *
+     *  https://www.sqlite.org/schematab.html
      */
     template<class O, class WithoutRowId, class... Cs>
-    struct base_table : table_identifier,
-                        base_table_definition<Cs...>,
+    struct ordinary_table : table_identifier,
+                            ordinary_table_definition<Cs...>,
 #ifdef SQLITE_ORM_CPP_DEDUCING_THIS_SUPPORTED
-                        mapped_object_mixin<O>
+                            mapped_object_mixin<O>
 #else
-                        mapped_object_mixin<O, table_definition<Cs...>>
+                            mapped_object_mixin<O, table_definition<Cs...>>
 #endif
     {
-        using definition_type = base_table_definition<Cs...>;
+        using definition_type = ordinary_table_definition<Cs...>;
         using object_type = O;
         using elements_type = typename definition_type::elements_type;
         using is_without_rowid = WithoutRowId;
 
-        base_table<O, std::true_type, Cs...> without_rowid() const& {
+        ordinary_table<O, std::true_type, Cs...> without_rowid() const& {
             return {this->name, this->elements};
         }
 
-        base_table<O, std::true_type, Cs...> without_rowid() && {
+        ordinary_table<O, std::true_type, Cs...> without_rowid() && {
             return {std::move(this->name), std::move(this->elements)};
         }
 
@@ -7202,19 +7251,19 @@ namespace sqlite_orm::internal {
     };
 
     template<class T>
-    constexpr bool is_base_table_v = polyfill::is_specialization_of_v<T, base_table>;
+    constexpr bool is_ordinary_table_v = polyfill::is_specialization_of_v<T, ordinary_table>;
 
     template<class... Cs>
-    constexpr void validate_base_table_definition() {
-        static_assert((is_base_table_element_or_constraint<Cs>::value && ...),
-                      "Incorrect base table elements or constraints");
+    constexpr void validate_ordinary_table_definition() {
+        static_assert((is_ordinary_table_element_or_constraint<Cs>::value && ...),
+                      "Incorrect ordinary table elements or constraints");
 
         using elements_type = std::tuple<Cs...>;
         using pk_index_sequence = filter_tuple_sequence_t<elements_type, is_primary_key>;
         using pkcol_index_sequence = col_index_sequence_with<elements_type, is_primary_key>;
 
         static_assert(pk_index_sequence::size() + pkcol_index_sequence::size() <= 1,
-                      "A base table can only have 1 primary key definition");
+                      "An ordinary table can only have 1 primary key definition");
         if constexpr (pk_index_sequence::size() > 0) {
             constexpr size_t nTablePrimaryKeyColumns =
                 nested_tuple_size_for_t<columns_tuple_t, elements_type, pk_index_sequence>::value;
@@ -7232,8 +7281,8 @@ namespace sqlite_orm::internal {
         auto columns = make_reflected_columns<O>();
 
         return [&tableName]<class... Es>(std::tuple<Es...>&& definition) {
-            validate_base_table_definition<Es...>();
-            return base_table<O, std::false_type, Es...>{std::move(tableName), std::move(definition)};
+            validate_ordinary_table_definition<Es...>();
+            return ordinary_table<O, std::false_type, Es...>{std::move(tableName), std::move(definition)};
         }(std::tuple_cat(std::move(columns),
                          std::move(annotationConstraints),
                          std::tuple<Cs...>{std::move(constraints)...}));
@@ -7243,32 +7292,41 @@ namespace sqlite_orm::internal {
 
 SQLITE_ORM_EXPORT namespace sqlite_orm {
     /**
-     *  Factory function for a base table.
+     *  Factory function for an ordinary table.
      *  
      *  The mapped object type is determined implicitly from the first column definition.
+     *
+     *  https://www.sqlite.org/lang_createtable.html
+     *  https://www.sqlite.org/schematab.html
      */
     template<class... Cs, class T = typename std::tuple_element_t<0, std::tuple<Cs...>>::object_type>
-    internal::base_table<T, std::false_type, Cs...> make_table(std::string name, Cs... definition) {
-        internal::validate_base_table_definition<Cs...>();
+    internal::ordinary_table<T, std::false_type, Cs...> make_table(std::string name, Cs... definition) {
+        internal::validate_ordinary_table_definition<Cs...>();
         return {std::move(name), std::tuple{std::forward<Cs>(definition)...}};
     }
 
     /**
-     *  Factory function for a base table.
+     *  Factory function for an ordinary table.
      *  
      *  The mapped object type is explicitly specified.
+     *
+     *  https://www.sqlite.org/lang_createtable.html
+     *  https://www.sqlite.org/schematab.html
      */
     template<class T, class... Cs>
-    internal::base_table<T, std::false_type, Cs...> make_table(std::string name, Cs... definition) {
-        internal::validate_base_table_definition<Cs...>();
+    internal::ordinary_table<T, std::false_type, Cs...> make_table(std::string name, Cs... definition) {
+        internal::validate_ordinary_table_definition<Cs...>();
         return {std::move(name), std::tuple{std::forward<Cs>(definition)...}};
     }
 
 #ifdef SQLITE_ORM_WITH_CPP20_ALIASES
     /**
-     *  Factory function for a base table.
+     *  Factory function for an ordinary table.
      *
      *  The mapped object type is explicitly specified.
+     *
+     *  https://www.sqlite.org/lang_createtable.html
+     *  https://www.sqlite.org/schematab.html
      */
     template<orm_table_reference auto table, class... Cs>
     auto make_table(std::string name, Cs... definition) {
@@ -7280,7 +7338,7 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 #ifdef SQLITE_ORM_CPP_REFLECTION_SUPPORTED
 SQLITE_ORM_EXPORT namespace sqlite_orm {
     /**
-     *  Factory function for a base table.
+     *  Factory function for an ordinary table.
      *
      *  The mapped object type is explicitly specified, columns and column constraints are deferred from
      *  the object type's non-static data members and their annotations. Class-scope annotations on
@@ -7296,16 +7354,19 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      *
      *  Annotation values are constant expressions of literal types: a string default is spelled
      *  `[[= default_value("text")]]`, not with a `std::string`.
+     *
+     *  https://www.sqlite.org/lang_createtable.html
+     *  https://www.sqlite.org/schematab.html
      */
     template<class T, class... Cs>
-        requires (internal::is_base_table_constraint<Cs>::value && ...)
+        requires (internal::is_ordinary_table_constraint<Cs>::value && ...)
     auto make_table(Cs... tableConstraints) {
         return internal::make_reflected_table<T>(std::forward<Cs>(tableConstraints)...);
     }
 
 #ifdef SQLITE_ORM_WITH_CPP20_ALIASES
     /**
-     *  Factory function for a base table.
+     *  Factory function for an ordinary table.
      *
      *  The mapped object type is explicitly specified, columns and column constraints are deferred from
      *  the object type's non-static data members and their annotations. Class-scope annotations on
@@ -7321,9 +7382,12 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      *
      *  Annotation values are constant expressions of literal types: a string default is spelled
      *  `[[= default_value("text")]]`, not with a `std::string`.
+     *
+     *  https://www.sqlite.org/lang_createtable.html
+     *  https://www.sqlite.org/schematab.html
      */
     template<orm_table_reference auto table, class... Cs>
-        requires (internal::is_base_table_constraint<Cs>::value && ...)
+        requires (internal::is_ordinary_table_constraint<Cs>::value && ...)
     auto make_table(Cs... tableConstraints) {
         return internal::make_reflected_table<internal::auto_decay_table_ref_t<table>>(
             std::forward<Cs>(tableConstraints)...);
@@ -7336,6 +7400,13 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 // we include it here to be independent and consistent with the other schema nodes
 // #include "schema/constraints/auxiliary.h"
 
+/** @file
+ *  Purpose: represent the constraint that makes a column of a virtual table auxiliary.
+ *
+ *  Intention: a node header of `schema/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary axes
+ *  in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
+ */
+
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #include <type_traits>  //  std::is_same
 #endif
@@ -7346,7 +7417,7 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 namespace sqlite_orm::internal {
 #if SQLITE_VERSION_NUMBER >= 3024000
     /**
-     *  Auxiliary virtual table column constraint
+     *  An auxiliary column of a virtual table, a feature a virtual table module may offer.
      */
     struct auxiliary_t {};
 
@@ -7362,6 +7433,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 #if SQLITE_VERSION_NUMBER >= 3024000
     /**
      *  Auxiliary virtual table column
+     *
+     *  https://www.sqlite.org/rtree.html#auxiliary_columns
      */
     constexpr internal::auxiliary_t auxiliary() {
         return {};
@@ -7370,6 +7443,13 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 }
 
 // #include "schema/constraints/check.h"
+
+/** @file
+ *  Purpose: represent the CHECK constraint.
+ *
+ *  Intention: a node header of `schema/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary axes
+ *  in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
+ */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #include <utility>  //  std::move
@@ -7393,6 +7473,9 @@ namespace sqlite_orm::internal {
 }
 
 SQLITE_ORM_EXPORT namespace sqlite_orm {
+    /**
+     *  https://www.sqlite.org/lang_createtable.html#ckconst
+     */
     template<class T>
     constexpr internal::check_t<T> check(T t) {
         return {std::move(t)};
@@ -7401,16 +7484,24 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
 // #include "schema/constraints/collate.h"
 
+/** @file
+ *  Purpose: represent the COLLATE constraint of a column.
+ *
+ *  Intention: a node header of `schema/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary axes
+ *  in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
+ */
+
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #include <type_traits>  //  std::is_same
 #endif
 
 // #include "../../builtin/collations.h"
 
-/** @file SQLite's built-in collating functions: BINARY, NOCASE and RTRIM.
+/** @file
+ *  Purpose: represent the built-in collating functions.
  *
- *  Like the built-in functions and database objects, they are the stock instances of a kind of named object
- *  that applications can register more of (`storage_base::create_collation()`).
+ *  Intention: placed by `docs/internals/source-layout.md` (https://www.sqlite.org/datatype3.html#collation); read by
+ *  the COLLATE nodes of `ast/` and `schema/` and by the statement serializer.
  */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
@@ -7453,89 +7544,36 @@ namespace sqlite_orm::internal {
 }
 
 SQLITE_ORM_EXPORT namespace sqlite_orm {
+    /**
+     *  https://www.sqlite.org/lang_createtable.html#collateclause
+     */
     constexpr internal::collate_constraint_t collate_nocase() {
         return {internal::collate_argument::nocase};
     }
 
+    /**
+     *  https://www.sqlite.org/lang_createtable.html#collateclause
+     */
     constexpr internal::collate_constraint_t collate_binary() {
         return {internal::collate_argument::binary};
     }
 
+    /**
+     *  https://www.sqlite.org/lang_createtable.html#collateclause
+     */
     constexpr internal::collate_constraint_t collate_rtrim() {
         return {internal::collate_argument::rtrim};
     }
 }
 
-// #include "schema/constraints/content.h"
-
-#ifndef SQLITE_ORM_IMPORT_STD_MODULE
-#include <utility>  //  std::move
-#endif
-
-// #include "../../functional/cxx_polyfill/type_traits.h"
-
-// #include "../../vocabulary/node_traits.h"
-//  orm_table_reference, auto_decay_table_ref_t
-// #include "../../vocabulary/traits/grammar_traits_fwd.h"
-// Included to specialize traits
-
-namespace sqlite_orm::internal {
-    template<class T>
-    struct content_t {
-        using value_type = T;
-
-        value_type value;
-    };
-
-    template<class T>
-    constexpr bool is_content_v = polyfill::is_specialization_of_v<T, content_t>;
-
-    template<class T>
-    struct table_content_t {
-        using mapped_type = T;
-    };
-
-    template<class T>
-    constexpr bool is_table_content_v = polyfill::is_specialization_of_v<T, table_content_t>;
-}
-
-SQLITE_ORM_EXPORT namespace sqlite_orm {
-#ifdef SQLITE_ORM_FTS5_SUPPORTED
-    /**
-     *  content='' table constraint factory function. Used in FTS virtual tables.
-     *
-     *  https://www.sqlite.org/fts5.html#contentless_tables
-     */
-    template<class T>
-    constexpr internal::content_t<T> content(T value) {
-        return {std::move(value)};
-    }
-
-    /**
-     *  content='table' table constraint factory function. Used in FTS virtual tables.
-     *
-     *  https://www.sqlite.org/fts5.html#external_content_tables
-     */
-    template<class T>
-    constexpr internal::table_content_t<T> content() {
-        return {};
-    }
-
-#ifdef SQLITE_ORM_WITH_CPP20_ALIASES
-    /**
-     *  content='table' table constraint factory function. Used in FTS virtual tables.
-     *
-     *  https://www.sqlite.org/fts5.html#external_content_tables
-     */
-    template<orm_table_reference auto table>
-    constexpr auto content() {
-        return content<internal::auto_decay_table_ref_t<table>>();
-    }
-#endif
-#endif
-}
-
 // #include "schema/constraints/default.h"
+
+/** @file
+ *  Purpose: represent the DEFAULT constraint.
+ *
+ *  Intention: a node header of `schema/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary axes
+ *  in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
+ */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #include <string>  //  std::string
@@ -7568,6 +7606,9 @@ namespace sqlite_orm::internal {
 }
 
 SQLITE_ORM_EXPORT namespace sqlite_orm {
+    /**
+     *  https://www.sqlite.org/lang_createtable.html#dfltval
+     */
     template<class T>
     constexpr internal::default_t<T> default_value(T t) {
         return {std::move(t)};
@@ -7575,6 +7616,13 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 }
 
 // #include "schema/constraints/foreign_key.h"
+
+/** @file
+ *  Purpose: represent the FOREIGN KEY constraint.
+ *
+ *  Intention: a node header of `schema/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary axes
+ *  in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
+ */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #include <functional>  //  std::ref
@@ -7874,6 +7922,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
     /**
      *  FOREIGN KEY constraint factory function taking one or more fields, which can either be pointers to class members or column pointers.
      *  Available since SQLite 3.6.19
+     *
+     *  https://www.sqlite.org/foreignkeys.html
      */
     template<class... Cs>
     constexpr internal::foreign_key_intermediate_t<Cs...> foreign_key(Cs... columns) {
@@ -7884,6 +7934,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      *  FOREIGN KEY constraint factory function taking one or more fields that are member pointers of base classes,
      *  specifying the derived class as an explicit template argument.
      *  Available since SQLite 3.6.19
+     *
+     *  https://www.sqlite.org/foreignkeys.html
      */
     template<class O, class... Base, class... F>
     constexpr internal::foreign_key_intermediate_t<F O::*...> foreign_key(F Base::*... columns) {
@@ -7897,6 +7949,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      *  FOREIGN KEY constraint factory function taking one or more fields that are member pointers of base classes,
      *  specifying the derived class as an explicit template argument.
      *  Available since SQLite 3.6.19
+     *
+     *  https://www.sqlite.org/foreignkeys.html
      */
     template<orm_table_reference auto table, class... Base, class... F>
     constexpr auto foreign_key(F Base::*... columns) {
@@ -7906,9 +7960,153 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 #endif
 }
 
+// #include "schema/constraints/fts5_options.h"
+
+/** @file
+ *  Purpose: represent the configuration options and column options of an FTS5 table.
+ *
+ *  Intention: a node header of `schema/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary axes
+ *  in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
+ */
+
+#ifndef SQLITE_ORM_IMPORT_STD_MODULE
+#include <type_traits>  //  std::is_same
+#include <utility>  //  std::move
+#endif
+
+// #include "../../functional/cxx_polyfill/type_traits.h"
+
+// #include "../../vocabulary/node_traits.h"
+//  orm_table_reference, auto_decay_table_ref_t
+// #include "../../vocabulary/traits/grammar_traits_fwd.h"
+// Included to specialize traits
+
+namespace sqlite_orm::internal {
+    /**
+     *  The content option of an FTS5 table, given as its SQL value.
+     */
+    template<class T>
+    struct content_t {
+        using value_type = T;
+
+        value_type value;
+    };
+
+    template<class T>
+    constexpr bool is_content_v = polyfill::is_specialization_of_v<T, content_t>;
+
+    /**
+     *  The content option of an FTS5 table, naming a mapped table as its external content.
+     */
+    template<class T>
+    struct table_content_t {
+        using mapped_type = T;
+    };
+
+    template<class T>
+    constexpr bool is_table_content_v = polyfill::is_specialization_of_v<T, table_content_t>;
+
+    template<class T>
+    struct prefix_t {
+        using value_type = T;
+
+        value_type value;
+    };
+
+    template<class T>
+    constexpr bool is_prefix_v = polyfill::is_specialization_of_v<T, prefix_t>;
+
+    template<class T>
+    struct tokenize_t {
+        using value_type = T;
+
+        value_type value;
+    };
+
+    template<class T>
+    constexpr bool is_tokenize_v = polyfill::is_specialization_of<T, tokenize_t>::value;
+
+    struct unindexed_t {};
+
+    template<class T>
+    constexpr bool is_unindexed_v = std::is_same<T, unindexed_t>::value;
+}
+
+SQLITE_ORM_EXPORT namespace sqlite_orm {
+#ifdef SQLITE_ORM_FTS5_SUPPORTED
+    /**
+     *  content='' table constraint factory function. Used in FTS virtual tables.
+     *
+     *  https://www.sqlite.org/fts5.html#contentless_tables
+     */
+    template<class T>
+    constexpr internal::content_t<T> content(T value) {
+        return {std::move(value)};
+    }
+
+    /**
+     *  content='table' table constraint factory function. Used in FTS virtual tables.
+     *
+     *  https://www.sqlite.org/fts5.html#external_content_tables
+     */
+    template<class T>
+    constexpr internal::table_content_t<T> content() {
+        return {};
+    }
+
+#ifdef SQLITE_ORM_WITH_CPP20_ALIASES
+    /**
+     *  content='table' table constraint factory function. Used in FTS virtual tables.
+     *
+     *  https://www.sqlite.org/fts5.html#external_content_tables
+     */
+    template<orm_table_reference auto table>
+    constexpr auto content() {
+        return content<internal::auto_decay_table_ref_t<table>>();
+    }
+#endif
+
+    /**
+     *  prefix=N table constraint factory function. Used in FTS virtual tables.
+     *
+     *  https://www.sqlite.org/fts5.html#prefix_indexes
+     */
+    template<class T>
+    constexpr internal::prefix_t<T> prefix(T value) {
+        return {std::move(value)};
+    }
+
+    /**
+     *  tokenize='...' table constraint factory function. Used in FTS virtual tables.
+     *
+     *  https://www.sqlite.org/fts5.html#tokenizers
+     */
+    template<class T>
+    constexpr internal::tokenize_t<T> tokenize(T value) {
+        return {std::move(value)};
+    }
+
+    /**
+     *  UNINDEXED column constraint factory function. Used in FTS virtual tables.
+     *
+     *  https://www.sqlite.org/fts5.html#the_unindexed_column_option
+     */
+    constexpr internal::unindexed_t unindexed() {
+        return {};
+    }
+#endif
+}
+
 // #include "schema/constraints/generated_always.h"
 
 // #include "schema/constraints/null.h"
+
+/** @file
+ *  Purpose: represent the nullability constraint of a column.
+ *
+ *  Intention: a node header of `schema/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary axes
+ *  in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
+ */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #include <type_traits>  //  std::is_same
@@ -7930,53 +8128,29 @@ namespace sqlite_orm::internal {
 }
 
 SQLITE_ORM_EXPORT namespace sqlite_orm {
+    /**
+     *  https://www.sqlite.org/lang_createtable.html#notnullconst
+     */
     constexpr internal::null_t null() {
         return {};
     }
 
+    /**
+     *  https://www.sqlite.org/lang_createtable.html#notnullconst
+     */
     constexpr internal::not_null_t not_null() {
         return {};
     }
 }
 
-// #include "schema/constraints/prefix.h"
-
-#ifndef SQLITE_ORM_IMPORT_STD_MODULE
-#include <utility>  //  std::move
-#endif
-
-// #include "../../functional/cxx_polyfill/type_traits.h"
-
-// #include "../../vocabulary/traits/grammar_traits_fwd.h"
-// Included to specialize traits
-
-namespace sqlite_orm::internal {
-    template<class T>
-    struct prefix_t {
-        using value_type = T;
-
-        value_type value;
-    };
-
-    template<class T>
-    constexpr bool is_prefix_v = polyfill::is_specialization_of_v<T, prefix_t>;
-}
-
-SQLITE_ORM_EXPORT namespace sqlite_orm {
-#ifdef SQLITE_ORM_FTS5_SUPPORTED
-    /**
-     *  prefix=N table constraint factory function. Used in FTS virtual tables.
-     *
-     *  https://www.sqlite.org/fts5.html#prefix_indexes
-     */
-    template<class T>
-    constexpr internal::prefix_t<T> prefix(T value) {
-        return {std::move(value)};
-    }
-#endif
-}
-
 // #include "schema/constraints/primary_key.h"
+
+/** @file
+ *  Purpose: represent the PRIMARY KEY constraint.
+ *
+ *  Intention: a node header of `schema/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary axes
+ *  in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
+ */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #include <tuple>  //  std::tuple
@@ -8103,6 +8277,8 @@ namespace sqlite_orm::internal {
 SQLITE_ORM_EXPORT namespace sqlite_orm {
     /**
      *  PRIMARY KEY constraint factory function taking one or more fields, which can either be pointers to class members or column pointers.
+     *
+     *  https://www.sqlite.org/lang_createtable.html#primkeyconst
      */
     template<class... Cs>
     constexpr internal::primary_key_t<Cs...> primary_key(Cs... cs) {
@@ -8112,6 +8288,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
     /**
      *  PRIMARY KEY constraint factory function taking one or more fields that are member pointers of base classes,
      *  specifying the derived class as an explicit template argument.
+     *
+     *  https://www.sqlite.org/lang_createtable.html#primkeyconst
      */
     template<class O, class... Base, class... F>
     constexpr internal::primary_key_t<F O::*...> primary_key(F Base::*... columns) {
@@ -8124,6 +8302,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
     /**
      *  PRIMARY KEY constraint factory function taking one or more fields that are member pointers of base classes,
      *  specifying the derived class as an explicit template argument.
+     *
+     *  https://www.sqlite.org/lang_createtable.html#primkeyconst
      */
     template<orm_table_reference auto table, class... Base, class... F>
     constexpr auto primary_key(F Base::*... columns) {
@@ -8133,79 +8313,22 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
     /**
      *  PRIMARY KEY column constraint factory function (used at a single column).
+     *
+     *  https://www.sqlite.org/lang_createtable.html#primkeyconst
      */
     constexpr internal::primary_key_t<> primary_key() {
         return {{}};
     }
 }
 
-// #include "schema/constraints/tokenize.h"
-
-#ifndef SQLITE_ORM_IMPORT_STD_MODULE
-#include <utility>  //  std::move
-#endif
-
-// #include "../../functional/cxx_polyfill/type_traits.h"
-
-// #include "../../vocabulary/traits/grammar_traits_fwd.h"
-// Included to specialize traits
-
-namespace sqlite_orm::internal {
-    template<class T>
-    struct tokenize_t {
-        using value_type = T;
-
-        value_type value;
-    };
-
-    template<class T>
-    constexpr bool is_tokenize_v = polyfill::is_specialization_of<T, tokenize_t>::value;
-}
-
-SQLITE_ORM_EXPORT namespace sqlite_orm {
-#ifdef SQLITE_ORM_FTS5_SUPPORTED
-    /**
-     *  tokenize='...'' table constraint factory function. Used in FTS virtual tables.
-     *
-     *  https://www.sqlite.org/fts5.html#tokenizers
-     */
-    template<class T>
-    constexpr internal::tokenize_t<T> tokenize(T value) {
-        return {std::move(value)};
-    }
-#endif
-}
-
-// #include "schema/constraints/unindexed.h"
-
-#ifndef SQLITE_ORM_IMPORT_STD_MODULE
-#include <type_traits>  //  std::is_same
-#endif
-
-// #include "../../vocabulary/traits/grammar_traits_fwd.h"
-// Included to specialize traits
-
-namespace sqlite_orm::internal {
-    struct unindexed_t {};
-
-    template<class T>
-    constexpr bool is_unindexed_v = std::is_same<T, unindexed_t>::value;
-}
-
-SQLITE_ORM_EXPORT namespace sqlite_orm {
-#ifdef SQLITE_ORM_FTS5_SUPPORTED
-    /**
-     *  UNINDEXED column constraint factory function. Used in FTS virtual tables.
-     *
-     *  https://www.sqlite.org/fts5.html#the_unindexed_column_option
-     */
-    constexpr internal::unindexed_t unindexed() {
-        return {};
-    }
-#endif
-}
-
 // #include "schema/constraints/unique.h"
+
+/** @file
+ *  Purpose: represent the UNIQUE constraint.
+ *
+ *  Intention: a node header of `schema/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary axes
+ *  in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
+ */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #include <string>  //  std::string
@@ -8244,6 +8367,8 @@ namespace sqlite_orm::internal {
 SQLITE_ORM_EXPORT namespace sqlite_orm {
     /**
      *  UNIQUE table constraint factory function.
+     *
+     *  https://www.sqlite.org/lang_createtable.html#uniqueconst
      */
     template<class... Args>
     constexpr internal::unique_t<Args...> unique(Args... args) {
@@ -8252,6 +8377,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
     /**
      *  UNIQUE column constraint factory function.
+     *
+     *  https://www.sqlite.org/lang_createtable.html#uniqueconst
      */
     constexpr internal::unique_t<> unique() {
         return {{}};
@@ -8259,6 +8386,13 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 }
 
 // #include "schema/index.h"
+
+/** @file
+ *  Purpose: represent an index.
+ *
+ *  Intention: a node header of `schema/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary axes
+ *  in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
+ */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #include <string>  //  std::string
@@ -8274,7 +8408,16 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 // is_statement_clause, is_index_element_of_v
 // #include "../vocabulary/node_traits.h"
 
+// #include "../vocabulary/traits/grammar_traits_fwd.h"
+// Included to specialize traits
 // #include "indexed_column.h"
+
+/** @file
+ *  Purpose: represent an element of an index.
+ *
+ *  Intention: a node header of `schema/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary axes
+ *  in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
+ */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #include <string>  //  std::string
@@ -8289,6 +8432,9 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 // Included to specialize traits
 
 namespace sqlite_orm::internal {
+    /**
+     *  An element of an index: a column or an expression, with its collation and sort order.
+     */
     template<class C>
     struct indexed_column_t {
         using column_type = C;
@@ -8330,6 +8476,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
     /**
      *  Use this function to specify indexed column inside `make_index` function call.
      *  Example: make_index("index_name", indexed_column(&User::id).asc())
+     *
+     *  https://www.sqlite.org/lang_createindex.html
      */
     template<class C>
     internal::indexed_column_t<C> indexed_column(C column_or_expression) {
@@ -8368,6 +8516,9 @@ namespace sqlite_orm::internal {
 }
 
 SQLITE_ORM_EXPORT namespace sqlite_orm {
+    /**
+     *  https://www.sqlite.org/lang_createindex.html
+     */
     template<class T, class... Cols>
     internal::index_t<T, decltype(internal::make_indexed_column(std::declval<Cols>()))...> make_index(std::string name,
                                                                                                       Cols... cols) {
@@ -8376,6 +8527,9 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
         return {std::move(name), false, std::tuple{make_indexed_column(std::move(cols))...}};
     }
 
+    /**
+     *  https://www.sqlite.org/lang_createindex.html
+     */
     template<class... Cols, class T = internal::table_type_of_t<std::tuple_element_t<0, std::tuple<Cols...>>>>
     internal::index_t<T, decltype(internal::make_indexed_column(std::declval<Cols>()))...> make_index(std::string name,
                                                                                                       Cols... cols) {
@@ -8384,6 +8538,9 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
         return {std::move(name), false, std::tuple{make_indexed_column(std::move(cols))...}};
     }
 
+    /**
+     *  https://www.sqlite.org/lang_createindex.html#uniqueidx
+     */
     template<class T, class... Cols>
     internal::index_t<T, decltype(internal::make_indexed_column(std::declval<Cols>()))...>
     make_unique_index(std::string name, Cols... cols) {
@@ -8392,6 +8549,9 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
         return {std::move(name), true, std::tuple{make_indexed_column(std::move(cols))...}};
     }
 
+    /**
+     *  https://www.sqlite.org/lang_createindex.html#uniqueidx
+     */
     template<class... Cols, class T = internal::table_type_of_t<std::tuple_element_t<0, std::tuple<Cols...>>>>
     internal::index_t<T, decltype(internal::make_indexed_column(std::declval<Cols>()))...>
     make_unique_index(std::string name, Cols... cols) {
@@ -8404,6 +8564,13 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 // #include "schema/indexed_column.h"
 
 // #include "schema/triggers.h"
+
+/** @file
+ *  Purpose: represent triggers and the expressions only triggers take.
+ *
+ *  Intention: a node header of `schema/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary axes
+ *  in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
+ */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #include <string>
@@ -8449,11 +8616,6 @@ namespace sqlite_orm::internal {
 // Included to specialize traits
 // #include "../vocabulary/traits/operand_traits_fwd.h"
 // Included to specialize traits
-
-// NOTE Idea : Maybe also implement a custom trigger system to call a c++ callback when a trigger triggers ?
-// (Could be implemented with a normal trigger that insert or update an internal table and then retreive
-// the event in the C++ code, to call the C++ user callback, with update hooks: https://www.sqlite.org/c3ref/update_hook.html)
-// It could be an interesting feature to bring to sqlite_orm that other libraries don't have ?
 
 namespace sqlite_orm::internal {
     enum class trigger_timing { trigger_before, trigger_after, trigger_instead_of };
@@ -8541,9 +8703,10 @@ namespace sqlite_orm::internal {
          */
         trigger_type_base type_base;
         /**
-         *  Value used to determine if we execute the trigger on each row or on each statement
-         *  (SQLite doesn't support the FOR EACH STATEMENT syntax yet: https://sqlite.org/lang_createtrigger.html#description
-         *  so this value is more of a placeholder for a later update)
+         *  Whether the trigger spells FOR EACH ROW; SQLite runs every trigger once for each row, with the clause
+         *  or without it.
+         *
+         *  https://www.sqlite.org/lang_createtrigger.html#description
          */
         bool do_for_each_row = false;
         /**
@@ -8672,6 +8835,9 @@ namespace sqlite_orm::internal {
     template<class T>
     constexpr bool is_raise_v = std::is_same<T, raise_t>::value;
 
+    /**
+     *  A column of the row an INSERT or UPDATE writes, referenced in a trigger as NEW.column.
+     */
     template<class T>
     struct new_t {
         using expression_type = T;
@@ -8685,6 +8851,9 @@ namespace sqlite_orm::internal {
     template<class T>
     constexpr bool is_operator_argument_v<T, std::enable_if_t<is_new_row_ref_v<T>>> = true;
 
+    /**
+     *  A column of the row an UPDATE or DELETE changes, referenced in a trigger as OLD.column.
+     */
     template<class T>
     struct old_t {
         using expression_type = T;
@@ -8702,6 +8871,8 @@ namespace sqlite_orm::internal {
 SQLITE_ORM_EXPORT namespace sqlite_orm {
     /**
      *  NEW.expression function used within TRIGGER expressions
+     *
+     *  https://www.sqlite.org/lang_createtrigger.html
      */
     template<class T>
     internal::new_t<T> new_(T expression) {
@@ -8710,6 +8881,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
     /**
      *  OLD.expression function used within TRIGGER expressions
+     *
+     *  https://www.sqlite.org/lang_createtrigger.html
      */
     template<class T>
     internal::old_t<T> old(T expression) {
@@ -8718,6 +8891,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
     /**
      *  RAISE(IGNORE) expression used within TRIGGER expressions
+     *
+     *  https://www.sqlite.org/lang_createtrigger.html#the_raise_function
      */
     inline internal::raise_t raise_ignore() {
         return {internal::raise_t::type_t::ignore, {}};
@@ -8725,6 +8900,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
     /**
      *  RAISE(ROLLBACK, %message%) expression used within TRIGGER expressions
+     *
+     *  https://www.sqlite.org/lang_createtrigger.html#the_raise_function
      */
     inline internal::raise_t raise_rollback(std::string message) {
         return {internal::raise_t::type_t::rollback, std::move(message)};
@@ -8732,6 +8909,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
     /**
      *  RAISE(ABORT, %message%) expression used within TRIGGER expressions
+     *
+     *  https://www.sqlite.org/lang_createtrigger.html#the_raise_function
      */
     inline internal::raise_t raise_abort(std::string message) {
         return {internal::raise_t::type_t::abort, std::move(message)};
@@ -8739,30 +8918,51 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
     /**
      *  RAISE(FAIL, %message%) expression used within TRIGGER expressions
+     *
+     *  https://www.sqlite.org/lang_createtrigger.html#the_raise_function
      */
     inline internal::raise_t raise_fail(std::string message) {
         return {internal::raise_t::type_t::fail, std::move(message)};
     }
 
+    /**
+     *  https://www.sqlite.org/lang_createtrigger.html
+     */
     template<class T, class... S>
     internal::trigger_t<T, S...> make_trigger(std::string name, const internal::partial_trigger_t<T, S...>& part) {
         return {std::move(name), std::move(part.base), std::move(part.statements)};
     }
 
+    /**
+     *  https://www.sqlite.org/lang_createtrigger.html
+     */
     inline internal::trigger_timing_t before() {
         return {internal::trigger_timing::trigger_before};
     }
 
+    /**
+     *  https://www.sqlite.org/lang_createtrigger.html
+     */
     inline internal::trigger_timing_t after() {
         return {internal::trigger_timing::trigger_after};
     }
 
+    /**
+     *  https://www.sqlite.org/lang_createtrigger.html
+     */
     inline internal::trigger_timing_t instead_of() {
         return {internal::trigger_timing::trigger_instead_of};
     }
 }
 
 // #include "schema/view.h"
+
+/** @file
+ *  Purpose: represent a view.
+ *
+ *  Intention: a node header of `schema/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary axes
+ *  in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
+ */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #ifdef SQLITE_ORM_WITH_VIEW
@@ -8840,6 +9040,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      *  The mapped object type is explicitly specified, columns and their names are deferred from the object type.
      *  The object type must be an aggregate. The optional `[[="..."_orm_name]]` class-scope annotation overrides
      *  the view name (otherwise the type's reflected identifier is used).
+     *
+     *  https://www.sqlite.org/lang_createview.html
      */
     template<class O, class Select>
         requires (internal::is_select_expression_v<Select>)
@@ -8859,6 +9061,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      *  The mapped object type is explicitly specified, columns and their names are deferred from the object type.
      *  The object type must be an aggregate. The optional `[[="..."_orm_name]]` class-scope annotation overrides
      *  the view name (otherwise the type's reflected identifier is used).
+     *
+     *  https://www.sqlite.org/lang_createview.html
      */
     template<orm_table_reference auto table, class Select>
     auto make_view(Select select) {
@@ -8870,6 +9074,13 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 #endif
 
 // #include "schema/virtual_table.h"
+
+/** @file
+ *  Purpose: represent a virtual table.
+ *
+ *  Intention: a node header of `schema/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary axes
+ *  in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
+ */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #ifdef SQLITE_ORM_CPP20_LIB_CONCEPTS_SUPPORTED
@@ -8965,7 +9176,6 @@ namespace sqlite_orm::internal {
      *  Encapsulates the intermediary (and temporary) `using_module(...)` expression.
      *  
      *  Implementation note: When making the virtual table this virtual table definition is unpacked into the virtual table type itself.
-     *  If desired or necessary one day, derive `virtual_table` from it, similar to `base_table` deriving from `base_table_definition`.
      */
     template<class M, class... Cs>
     struct virtual_table_definition : virtual_table_traits<M, Cs...>::definition_type {
@@ -9005,6 +9215,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      *  Factory function for a virtual table.
      *  
      *  [Deprecation notice] This factory function is deprecated and will be removed in v1.11.
+     *
+     *  https://www.sqlite.org/lang_createvtab.html
      */
     template<class O, class M, class... Cs>
     internal::virtual_table<O, M, Cs...>
@@ -9016,6 +9228,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      *  Factory function for a virtual table.
      *  
      *  The mapped object type is explicitly specified.
+     *
+     *  https://www.sqlite.org/lang_createvtab.html
      */
     template<class O, class M, class... Cs>
     internal::virtual_table<O, M, Cs...> make_virtual_table(std::string name,
@@ -9027,6 +9241,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      *  Factory function for a virtual table.
      *  
      *  The mapped object type is determined implicitly from the first column definition.
+     *
+     *  https://www.sqlite.org/lang_createvtab.html
      */
     template<class M, class... Cs, class O = typename std::tuple_element_t<0, std::tuple<Cs...>>::object_type>
     internal::virtual_table<O, M, Cs...> make_virtual_table(std::string name,
@@ -9039,6 +9255,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      *  Factory function for a virtual table.
      *  
      *  The mapped object type is explicitly specified.
+     *
+     *  https://www.sqlite.org/lang_createvtab.html
      */
     template<orm_table_reference auto table, class M, class... Cs>
     auto make_virtual_table(std::string name, internal::virtual_table_definition<M, Cs...> definition) {
@@ -9075,6 +9293,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      *  annotation of the mapped object type supplies the table name (otherwise the type's reflected identifier is used).
      *
      *  Example: `make_virtual_table(using_fts5<Post>(tokenize("porter")))`
+     *
+     *  https://www.sqlite.org/lang_createvtab.html
      */
     template<class M, class... Cs, class O = typename std::tuple_element_t<0, std::tuple<Cs...>>::object_type>
     auto make_virtual_table(internal::virtual_table_definition<M, Cs...> definition) {
@@ -9095,7 +9315,7 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 // #include "ast/alias.h"
 
 /** @file
- *  Purpose: represent the aliases by which a statement refers to what it reads.
+ *  Purpose: represent the aliases a statement gives to what it reads and what it returns.
  *
  *  Intention: a node header of `ast/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary axes
  *  in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
@@ -12943,7 +13163,7 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 // #include "ast/crud/default_values.h"
 
 /** @file
- *  Purpose: represent the DEFAULT VALUES modifier.
+ *  Purpose: represent the DEFAULT VALUES form of an INSERT.
  *
  *  Intention: a node header of `ast/crud/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary
  *  axes in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
@@ -12965,7 +13185,7 @@ namespace sqlite_orm::internal {
 
 SQLITE_ORM_EXPORT namespace sqlite_orm {
     /**
-     *  Use this function to add `DEFAULT VALUES` modifier to raw `INSERT`.
+     *  Use this function to write a raw `INSERT` or `REPLACE` in its `DEFAULT VALUES` form.
      *
      *  @example
      *  ```
@@ -13803,7 +14023,7 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 // #include "ast/crud/into.h"
 
 /** @file
- *  Purpose: represent the INTO clause.
+ *  Purpose: represent the table an INSERT or REPLACE writes into.
  *
  *  Intention: a node header of `ast/crud/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary
  *  axes in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
@@ -14175,7 +14395,7 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 // #include "ast/crud/set.h"
 
 /** @file
- *  Purpose: represent the SET clause of an UPDATE.
+ *  Purpose: represent the SET clause.
  *
  *  Intention: a node header of `ast/crud/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary
  *  axes in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
@@ -14203,6 +14423,12 @@ namespace sqlite_orm::internal {
         bool omit_column_type = false;
     };
 
+    /**
+     *  Purpose: carry the context of a serialization.
+     *
+     *  Intention: created by the storage and the views of `result_set/`; the statement serializer passes it down to its
+     *  helpers, and the dynamic nodes of `ast/` keep it to serialize their entries as they are added.
+     */
     template<class DBOs>
     struct serializer_context : serializer_context_base {
         using db_objects_type = DBOs;
@@ -16284,7 +16510,7 @@ namespace sqlite_orm::internal {
 // #include "ast/match.h"
 
 /** @file
- *  Purpose: represent the MATCH condition of a full-text search.
+ *  Purpose: represent the MATCH operator.
  *
  *  Intention: a node header of `ast/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary axes
  *  in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
@@ -16468,17 +16694,11 @@ namespace sqlite_orm::internal {
         int _nulls = 0;  //  1 = nulls first, -1 = nulls last, 0 = unspecified
     };
 
-    struct order_by_string {
-        operator std::string() const {
-            return "ORDER BY";
-        }
-    };
-
     /**
      *  ORDER BY argument holder.
      */
     template<class O>
-    struct order_by_t : order_by_base, order_by_string {
+    struct order_by_t : order_by_base {
         using expression_type = O;
 
         expression_type _expression;
@@ -16550,12 +16770,10 @@ namespace sqlite_orm::internal {
      *  ORDER BY pack holder.
      */
     template<class... Args>
-    struct multi_order_by_t : order_by_string {
+    struct multi_order_by_t {
         using args_type = std::tuple<Args...>;
 
         args_type args;
-
-        multi_order_by_t(args_type args_) : args{std::move(args_)} {}
     };
 
     template<class T>
@@ -16572,7 +16790,7 @@ namespace sqlite_orm::internal {
      *  C - serializer context class
      */
     template<class C>
-    struct dynamic_order_by_t : order_by_string {
+    struct dynamic_order_by_t {
         using context_t = C;
         using entry_t = dynamic_order_by_entry_t;
         using const_iterator = typename std::vector<entry_t>::const_iterator;
@@ -16602,7 +16820,7 @@ namespace sqlite_orm::internal {
             this->entries.clear();
         }
 
-      protected:
+      private:
         std::vector<entry_t> entries;
         context_t context;
     };
@@ -17179,13 +17397,13 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 // #include "ast/values.h"
 
 /** @file
- *  Purpose: represent the VALUES row list.
+ *  Purpose: represent the VALUES clause.
  *
  *  Intention: a node header of `ast/`, placed by `docs/internals/source-layout.md`; specializes the vocabulary axes
  *  in place, as `docs/internals/vocabulary-layer.md` holds, and is gathered by `node_definitions.h`.
  *
  *  Note: this header sits outside `ast/crud/`, unlike the other clause nodes a raw INSERT or
- *  REPLACE takes, because a VALUES row list is written both as an INSERT's rows and as the
+ *  REPLACE takes, because a VALUES clause is written both as an INSERT's rows and as the
  *  operand of an IN - in either spelling.
  */
 
@@ -17212,7 +17430,7 @@ namespace sqlite_orm::internal {
     constexpr bool is_values_v = polyfill::is_specialization_of<T, values_t>::value;
 
     /**
-     *  A VALUES row list assembled at runtime.
+     *  A VALUES clause assembled at runtime.
      */
     template<class T>
     struct dynamic_values_t {
@@ -17552,9 +17770,12 @@ namespace sqlite_orm::internal {
 
 // #include "../builtin/dbos/pragma_tables.h"
 
-/** @file The rows of `PRAGMA table_info` and `PRAGMA table_xinfo`, and the eponymous virtual tables
- *        `pragma_table_info` and `pragma_table_xinfo` of their PRAGMA functions (C++26 reflection),
- *        bundled by `make_pragma_tables()`.
+/** @file
+ *  Purpose: represent the rows of the PRAGMAs SQLite offers as table-valued functions.
+ *
+ *  Intention: a database object SQLite or an extension provides, placed by `docs/internals/source-layout.md`; built on
+ *  the nodes of `schema/`, gathered by `builtin/dbos.h`, and `.claude/skills/add-virtual-table/SKILL.md` adds others of
+ *  its kind. The storage reads its rows when it syncs the schema.
  */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
@@ -17573,6 +17794,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
     /**
      *  A row of `PRAGMA table_info`, and data structure for the `pragma_table_info` eponymous virtual table.
+     *
+     *  https://www.sqlite.org/pragma.html#pragma_table_info
      */
     struct table_info {
         int cid = 0;
@@ -17606,6 +17829,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
     /**
      *  A row of `PRAGMA table_xinfo`, and data structure for the `pragma_table_xinfo` eponymous virtual table.
+     *
+     *  https://www.sqlite.org/pragma.html#pragma_table_xinfo
      */
     struct table_xinfo {
         int cid = 0;
@@ -17704,6 +17929,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      *
      *  E.g.
      *  auto storage = make_storage("", make_pragma_tables(), make_table<User>());
+     *
+     *  https://www.sqlite.org/pragma.html#pragfunc
      */
     inline auto make_pragma_tables() {
         return std::tuple{
@@ -17718,13 +17945,12 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
 // #include "../builtin/functions/aggregate.h"
 
-/** @file The built-in aggregate functions https://www.sqlite.org/lang_aggfunc.html: COUNT(), TOTAL(), SUM(),
- *        AVG(), MAX(), MIN(), GROUP_CONCAT(), STRING_AGG() and the percentile functions MEDIAN(), PERCENTILE(),
- *        PERCENTILE_CONT() and PERCENTILE_DISC().
+/** @file
+ *  Purpose: define the built-in aggregate SQL functions, and the scalar ones that share their names.
  *
- *        MAX() and MIN() take the scalar forms MAX(X,Y,...) and MIN(X,Y,...) along, defined as one overload set
- *        with the aggregate forms.
- *        The aggregate functions of JSON1 are with the other JSON functions, in `json.h`.
+ *  Intention: a family of built-in SQL functions, as SQLite documents them at https://www.sqlite.org/lang_aggfunc.html,
+ *  placed by `docs/internals/source-layout.md`; its functions are called through `ast/builtin_function.h`, gathered by
+ *  `builtin/functions.h`, and `.claude/skills/add-builtin-function/SKILL.md` adds to it.
  */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
@@ -18182,16 +18408,11 @@ namespace sqlite_orm::internal {
 
 // #include "../schema/algorithms/table_lookup.h"
 
-/** @file Lookup of a table definition within a tuple of database objects.
+/** @file
+ *  Purpose: find the table that maps a type among the database objects of a schema.
  *
- *  These are schema-level algorithms: they search *across* the collection of database objects
- *  to locate the one mapping a given lookup type, as opposed to classifying a node already in hand,
- *  which is what the vocabulary layer does. They consume the vocabulary layer to do so.
- *
- *  "Table" is meant in the wide SQL table sense here, covering base tables, views
- *  and virtual tables alike. Indexes and triggers are deliberately not covered:
- *  their `object_type` is void, which `object_type_matches` filters out, so a lookup
- *  answers whether a type is mapped as a table - not whether it occurs in the schema at all.
+ *  Intention: a schema-level algorithm, placed by `docs/internals/vocabulary-layer.md` "Schema-level algorithms";
+ *  consumes the vocabulary layer.
  */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
@@ -18211,12 +18432,11 @@ namespace sqlite_orm::internal {
 
 // #include "../db_objects.h"
 
-/** @file The tuple of database objects making up a schema.
+/** @file
+ *  Purpose: represent a schema as the tuple of its database objects.
  *
- *  A schema is represented as a tuple of database objects - tables, views, virtual tables,
- *  indexes and triggers. These are the generic facilities for recognizing and passing around
- *  such a tuple, and unpacking the tuples of database objects passed to `make_storage()`;
- *  locating an individual database object within one is the subject of `algorithms/table_lookup.h`.
+ *  Intention: set apart from the algorithms in `algorithms/` by `docs/internals/vocabulary-layer.md` "Schema-level
+ *  algorithms"; its tuple is what those algorithms and `make_storage()` take.
  */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
@@ -18362,7 +18582,8 @@ namespace sqlite_orm::internal {
     /**
      *  `std::true_type` if given object is mapped, `std::false_type` otherwise.
      *
-     *  Note: unlike base_table<>, index_t<>::object_type and trigger_t<>::object_type is always void.
+     *  Note: unlike ordinary_table<>, index_t<>::object_type and trigger_t<>::object_type is always void.
+     *  A lookup thus finds a type mapped by a table in the wide sense: an ordinary table, a view or a virtual table.
      */
     template<typename DBO, typename Lookup>
     struct object_type_matches
@@ -18386,7 +18607,7 @@ namespace sqlite_orm::internal {
     struct enable_found_table : std::enable_if<lookup_type_matches<DBO, Lookup>::value, DBO> {};
 
     /**
-     *  SFINAE friendly facility to pick a table definition (`base_table`) from a tuple of database objects.
+     *  SFINAE friendly facility to pick a table definition (`ordinary_table`) from a tuple of database objects.
      *
      *  Lookup - mapped data type
      *  Seq - index sequence matching the number of DBOs
@@ -18400,7 +18621,7 @@ namespace sqlite_orm::internal {
         : enable_found_table<Lookup, Ix, DBO>... {};
 
     /**
-     *  SFINAE friendly facility to pick a table definition (`base_table`) from a tuple of database objects.
+     *  SFINAE friendly facility to pick a table definition (`ordinary_table`) from a tuple of database objects.
      *
      *  Lookup - 'table' type, mapped data type
      *  DBOs - db_objects_tuple type, possibly const-qualified
@@ -18411,7 +18632,7 @@ namespace sqlite_orm::internal {
                                                            std::remove_const_t<DBOs>>::type;
 
     /**
-     *  Find a table definition (`base_table`) from a tuple of database objects;
+     *  Find a table definition (`ordinary_table`) from a tuple of database objects;
      *  `std::nonesuch` if not found.
      *
      *  DBOs - db_objects_tuple type
@@ -18421,7 +18642,7 @@ namespace sqlite_orm::internal {
     struct schema_find_table : polyfill::detected<schema_pick_table_t, Lookup, DBOs> {};
 
     /**
-     *  Find a table definition (`base_table`) from a tuple of database objects;
+     *  Find a table definition (`ordinary_table`) from a tuple of database objects;
      *  `std::nonesuch` if not found.
      *
      *  DBOs - db_objects_tuple type, possibly const-qualified
@@ -18635,292 +18856,10 @@ namespace sqlite_orm::internal {
 
 // #include "../ast/alias.h"
 
-// #include "../schema/algorithms/column_lookup.h"
-
-/** @file Lookup of a column definition within a tuple of database objects.
- *
- *  Schema-level algorithms like `table_lookup.h`: they locate the table definition mapping a column
- *  expression's object type - or the CTE a moniker names - and find the column within it.
- */
-
-#ifndef SQLITE_ORM_IMPORT_STD_MODULE
-#include <string>  //  std::string
-#include <tuple>  //  std::tuple_size, std::tuple_element, std::get, std::make_tuple
-#include <utility>  //  std::index_sequence
-#endif
-
-// #include "../../functional/index_sequence_util.h"
-
-// #include "../../functional/mpl/convenience.h"
-
-// #include "../../functional/tuple_helper/tuple_filter.h"
-
-// #include "../../functional/tuple_helper/tuple_iteration.h"
-
-// #include "../../functional/type_traits.h"
-
-// #include "../../vocabulary/node_algorithms.h"
-//  col_index_sequence_of, col_index_sequence_with, mapped_type_of_t
-// #include "../../vocabulary/node_traits.h"
-
-// #include "../cte_mapping.h"
-
-#ifndef SQLITE_ORM_IMPORT_STD_MODULE
-#if (SQLITE_VERSION_NUMBER >= 3008003) && defined(SQLITE_ORM_WITH_CTE)
-#include <string>  //  std::string
-#include <tuple>  //  std::tuple, std::make_tuple, std::get, std::tuple_element_t
-#include <type_traits>  //  std::is_member_pointer_v
-#include <utility>  //  std::index_sequence, std::forward, std::move
-#include <vector>  //  std::vector
-#endif
-#endif
-
-// #include "../functional/cxx_polyfill/type_traits.h"
-
-// #include "../functional/tuple_helper/tuple_fy.h"
-
-// #include "../functional/type_traits.h"
-
-// #include "../vocabulary/node_traits.h"
-
-// #include "column.h"
-
-// #include "table_base.h"
-
-// #include "table_identifier.h"
-
-#if (SQLITE_VERSION_NUMBER >= 3008003) && defined(SQLITE_ORM_WITH_CTE)
-namespace sqlite_orm::internal {
-    /**
-     *  Aliased column expression mapped into a CTE, stored as a field in a table column.
-     */
-    template<class A, class F>
-    struct aliased_field {
-        ~aliased_field() = delete;
-        aliased_field(const aliased_field&) = delete;
-        void operator=(const aliased_field&) = delete;
-
-        F field;
-    };
-
-    /**
-     *  This class captures various properties and aspects of a subselect's column expression,
-     *  and is used as a proxy in base_table<>.
-     *
-     *  Named after CTEs, the only subselects mapped as a table so far.
-     */
-    template<typename Moniker,
-             typename ExplicitColRefs,
-             typename Expression,
-             typename SubselectColRefs,
-             typename FinalColRefs,
-             typename ColumnResults>
-    class cte_mapper {
-      public:
-        cte_mapper() = delete;
-
-        // this type name is used to detect the mapping from moniker to object
-        using cte_moniker_type = Moniker;
-        using fields_type = tuplify_t<ColumnResults>;
-        // this type captures the expressions forming the columns in a subselect;
-        // it is currently unused, however proves to be useful in compilation errors,
-        // as it simplifies recognizing errors in column expressions
-        using expressions_tuple = tuplify_t<Expression>;
-        // this type captures column reference expressions specified at CTE construction;
-        // those are: member pointers, alias holders
-        using explicit_colrefs_tuple = ExplicitColRefs;
-        // this type captures column reference expressions from the subselect;
-        // those are: member pointers, alias holders
-        using subselect_colrefs_tuple = SubselectColRefs;
-        // this type captures column reference expressions merged from SubselectColRefs and ExplicitColRefs
-        using final_colrefs_tuple = FinalColRefs;
-    };
-
-    /**
-     *  A CTE mapped as a table, its object type being the CTE moniker.
-     */
-    template<class Mapper, class... Cs>
-    struct cte_table : table_identifier, table_definition<Cs...> {
-        using definition_type = table_definition<Cs...>;
-        using cte_mapper_type = Mapper;
-        using cte_moniker_type = typename cte_mapper_type::cte_moniker_type;
-        using object_type = cte_moniker_type;
-        using elements_type = typename definition_type::elements_type;
-    };
-
-    template<class Mapper, class... Cs>
-    cte_table<Mapper, Cs...> make_cte_table(std::string name, Cs... args) {
-        return {std::move(name), std::make_tuple<Cs...>(std::forward<Cs>(args)...)};
-    }
-
-    /**
-     *  Make the column of a CTE table from its final column reference:
-     *  - an aliased column expression, explicit or implicitly numbered, is stored as a field of `aliased_field<>`;
-     *  - a member pointer is used as is.
-     */
-    template<typename F, typename ColRef>
-    auto make_cte_column(std::string name, [[maybe_unused]] const ColRef& finalColRef) {
-        if constexpr (is_alias_holder_v<ColRef>) {
-            using object_type = aliased_field<type_t<ColRef>, F>;
-
-            return sqlite_orm::make_column<>(std::move(name), &object_type::field);
-        } else if constexpr (std::is_member_pointer_v<ColRef>) {
-            using column_type = column_t<ColRef, empty_setter>;
-
-            return column_type{std::move(name), finalColRef, empty_setter{}, std::tuple<>{}};
-        } else {
-            static_assert(polyfill::always_false_v<ColRef>, "Invalid final column reference");
-        }
-    }
-
-    template<typename Mapper, typename ColRefs, size_t... CIs>
-    auto make_cte_table_using_column_indices(std::string tableName,
-                                             std::vector<std::string> columnNames,
-                                             const ColRefs& finalColRefs,
-                                             std::index_sequence<CIs...>) {
-        return make_cte_table<Mapper>(
-            std::move(tableName),
-            make_cte_column<std::tuple_element_t<CIs, typename Mapper::fields_type>>(std::move(columnNames.at(CIs)),
-                                                                                     std::get<CIs>(finalColRefs))...);
-    }
-}
-#endif
-
-// #include "../db_objects.h"
-
-// #include "table_lookup.h"
-
-namespace sqlite_orm::internal {
-    /**
-     *  Find column name by its type and member pointer.
-     */
-    template<class Lookup, class F, class DBOs, satisfies<is_db_objects, DBOs> = true>
-    const std::string* find_column_name(const DBOs& dbObjects, F Lookup::* field) {
-        return pick_table<mapped_type_of_t<Lookup>>(dbObjects).find_column_name(field);
-    }
-
-    /**
-     *  Materialize column pointer:
-     *  1. by explicit object type and member pointer.
-     *  2. by moniker and member pointer.
-     *  3. by moniker and alias_holder<>.
-     *
-     *  internal note: `find_column_name()` looks up a column alias in a CTE directly, without going through
-     *  `cte_table<>::find_column_name()`
-     */
-    template<class CP,
-             class DBOs,
-             std::enable_if_t<std::conjunction_v<is_db_objects<DBOs>, is_column_pointer<CP>>, bool> = true>
-    constexpr decltype(auto) materialize_column_pointer(const DBOs&, const CP& cp) {
-        if constexpr (is_alias_holder_v<field_type_t<CP>>) {
-#if (SQLITE_VERSION_NUMBER >= 3008003) && defined(SQLITE_ORM_WITH_CTE)
-            using moniker_type = type_t<CP>;
-            using table_type = schema_pick_table_t<moniker_type, DBOs>;
-            using cte_colrefs_tuple = typename cte_mapper_type_t<table_type>::final_colrefs_tuple;
-            using cte_fields_type = typename cte_mapper_type_t<table_type>::fields_type;
-
-            // lookup the column alias in the final column references
-            using colalias_index = find_tuple_type<cte_colrefs_tuple, field_type_t<CP>>;
-            static_assert(colalias_index::value < std::tuple_size_v<cte_colrefs_tuple>,
-                          "No such column mapped into the CTE");
-
-            return &aliased_field<type_t<field_type_t<CP>>,
-                                  std::tuple_element_t<colalias_index::value, cte_fields_type>>::field;
-#endif
-        } else {
-            return cp.field;
-        }
-    }
-
-    /**
-     *  Find column name by:
-     *  1. by explicit object type and member pointer.
-     *  2. by moniker and member pointer.
-     *  3. by moniker and alias_holder<>.
-     */
-    template<class CP,
-             class DBOs,
-             std::enable_if_t<std::conjunction_v<is_db_objects<DBOs>, is_column_pointer<CP>>, bool> = true>
-    const std::string* find_column_name(const DBOs& dbObjects, const CP& cp) {
-        if constexpr (is_alias_holder_v<field_type_t<CP>>) {
-#if (SQLITE_VERSION_NUMBER >= 3008003) && defined(SQLITE_ORM_WITH_CTE)
-            using moniker_type = type_t<CP>;
-            using table_type = schema_pick_table_t<moniker_type, DBOs>;
-            using cte_colrefs_tuple = typename cte_mapper_type_t<table_type>::final_colrefs_tuple;
-            using column_index_sequence = col_index_sequence_of<elements_type_t<table_type>>;
-
-            // note: even though the columns contain the [`aliased_field<>::*`] we perform the lookup using the column references.
-            // lookup the column alias in the final column references
-            using colalias_index = find_tuple_type<cte_colrefs_tuple, field_type_t<CP>>;
-            static_assert(colalias_index::value < std::tuple_size_v<cte_colrefs_tuple>,
-                          "No such column mapped into the CTE");
-
-            // note: we could "materialize" the alias to an `aliased_field<>::*` and use the regular `cte_table<>::find_column_name()` mechanism;
-            //       however we have the column index already.
-            // lookup column in base_table<>'s elements
-            constexpr size_t ColIdx = index_sequence_value_at<colalias_index::value>(column_index_sequence{});
-            auto& table = pick_table<type_t<CP>>(dbObjects);
-            return &std::get<ColIdx>(table.elements).name;
-#else
-            return nullptr;
-#endif
-        } else {
-            auto field = materialize_column_pointer(dbObjects, cp);
-            return pick_table<type_t<CP>>(dbObjects).find_column_name(field);
-        }
-    }
-
-    /**
-     *  Checks whether the column with the specified name has a column-level `UNIQUE` constraint
-     *  or is contained in a table-level `UNIQUE` constraint of the given table.
-     */
-    template<class Table, class DBOs, satisfies<is_db_objects, DBOs> = true>
-    bool is_column_unique(const DBOs& dbObjects, const Table& table, const std::string& name) {
-        using elements_type = elements_type_t<Table>;
-
-        bool result = false;
-        iterate_tuple(table.elements,
-                      col_index_sequence_with<elements_type, is_unique>{},
-                      [&result, &name](auto& column) {
-                          if (column.name == name) {
-                              result = true;
-                          }
-                      });
-        if (!result) {
-            iterate_tuple(
-                table.elements,
-                filter_tuple_sequence_t<elements_type, is_unique>{},
-                [&dbObjects, &result, &name](auto& uniqueConstraint) {
-                    iterate_tuple(uniqueConstraint.columns, [&dbObjects, &result, &name](auto& columnExpression) {
-                        if (const std::string* columnName = find_column_name(dbObjects, columnExpression)) {
-                            if (*columnName == name) {
-                                result = true;
-                            }
-                        }
-                    });
-                });
-        }
-        return result;
-    }
-
-    template<class Elements, size_t... Idx>
-    auto get_table_column_fields(const Elements& elements, std::index_sequence<Idx...>) {
-        return std::make_tuple(std::get<Idx>(elements).member_pointer...);
-    }
-
-    /**
-     *  Return a tuple of the member pointers of all columns of a table.
-     */
-    template<class Table>
-    auto get_table_column_fields(const Table& table) {
-        return get_table_column_fields(table.elements, col_index_sequence_of<elements_type_t<Table>>{});
-    }
-}
-
 // #include "../schema/algorithms/table_lookup.h"
 
 // #include "../vocabulary/node_algorithms.h"
-//  mapped_type_of_t
+//  mapped_type_of_t, get_table_column_fields
 // #include "../vocabulary/node_traits.h"
 
 namespace sqlite_orm::internal {
@@ -19060,7 +18999,135 @@ namespace sqlite_orm::internal {
 
 // #include "../schema/algorithms/table_lookup.h"
 // schema_pick_table_t, schema_mapped_column_field_types
-// #include "../schema/cte_mapping.h"
+// #include "../schema/cte.h"
+
+/** @file
+ *  Purpose: represent a common table expression as a table.
+ *
+ *  Intention: placed by `docs/internals/source-layout.md`; gathered with the schema's database objects by
+ *  `cte_db_objects.h`.
+ */
+
+#ifndef SQLITE_ORM_IMPORT_STD_MODULE
+#if (SQLITE_VERSION_NUMBER >= 3008003) && defined(SQLITE_ORM_WITH_CTE)
+#include <string>  //  std::string
+#include <tuple>  //  std::tuple, std::make_tuple, std::get, std::tuple_element_t
+#include <type_traits>  //  std::is_member_pointer_v
+#include <utility>  //  std::index_sequence, std::forward, std::move
+#include <vector>  //  std::vector
+#endif
+#endif
+
+// #include "../functional/cxx_polyfill/type_traits.h"
+
+// #include "../functional/tuple_helper/tuple_fy.h"
+
+// #include "../functional/type_traits.h"
+
+// #include "../vocabulary/node_traits.h"
+
+// #include "column.h"
+
+// #include "table_base.h"
+
+// #include "table_identifier.h"
+
+#if (SQLITE_VERSION_NUMBER >= 3008003) && defined(SQLITE_ORM_WITH_CTE)
+namespace sqlite_orm::internal {
+    /**
+     *  Aliased column expression mapped into a CTE, stored as a field in a table column.
+     */
+    template<class A, class F>
+    struct aliased_field {
+        ~aliased_field() = delete;
+        aliased_field(const aliased_field&) = delete;
+        void operator=(const aliased_field&) = delete;
+
+        F field;
+    };
+
+    /**
+     *  This class captures various properties and aspects of a subselect's column expression,
+     *  and is used as a proxy in ordinary_table<>.
+     *
+     *  Named after CTEs, the only subselects mapped as a table so far.
+     */
+    template<typename Moniker,
+             typename ExplicitColRefs,
+             typename Expression,
+             typename SubselectColRefs,
+             typename FinalColRefs,
+             typename ColumnResults>
+    class cte_mapper {
+      public:
+        cte_mapper() = delete;
+
+        // this type name is used to detect the mapping from moniker to object
+        using cte_moniker_type = Moniker;
+        using fields_type = tuplify_t<ColumnResults>;
+        // this type captures the expressions forming the columns in a subselect;
+        // it is currently unused, however proves to be useful in compilation errors,
+        // as it simplifies recognizing errors in column expressions
+        using expressions_tuple = tuplify_t<Expression>;
+        // this type captures column reference expressions specified at CTE construction;
+        // those are: member pointers, alias holders
+        using explicit_colrefs_tuple = ExplicitColRefs;
+        // this type captures column reference expressions from the subselect;
+        // those are: member pointers, alias holders
+        using subselect_colrefs_tuple = SubselectColRefs;
+        // this type captures column reference expressions merged from SubselectColRefs and ExplicitColRefs
+        using final_colrefs_tuple = FinalColRefs;
+    };
+
+    /**
+     *  A CTE mapped as a table, its object type being the CTE moniker.
+     */
+    template<class Mapper, class... Cs>
+    struct cte_table : table_identifier, table_definition<Cs...> {
+        using definition_type = table_definition<Cs...>;
+        using cte_mapper_type = Mapper;
+        using cte_moniker_type = typename cte_mapper_type::cte_moniker_type;
+        using object_type = cte_moniker_type;
+        using elements_type = typename definition_type::elements_type;
+    };
+
+    template<class Mapper, class... Cs>
+    cte_table<Mapper, Cs...> make_cte_table(std::string name, Cs... args) {
+        return {std::move(name), std::make_tuple<Cs...>(std::forward<Cs>(args)...)};
+    }
+
+    /**
+     *  Make the column of a CTE table from its final column reference:
+     *  - an aliased column expression, explicit or implicitly numbered, is stored as a field of `aliased_field<>`;
+     *  - a member pointer is used as is.
+     */
+    template<typename F, typename ColRef>
+    auto make_cte_column(std::string name, [[maybe_unused]] const ColRef& finalColRef) {
+        if constexpr (is_alias_holder_v<ColRef>) {
+            using object_type = aliased_field<type_t<ColRef>, F>;
+
+            return sqlite_orm::make_column<>(std::move(name), &object_type::field);
+        } else if constexpr (std::is_member_pointer_v<ColRef>) {
+            using column_type = column_t<ColRef, empty_setter>;
+
+            return column_type{std::move(name), finalColRef, empty_setter{}, std::tuple<>{}};
+        } else {
+            static_assert(polyfill::always_false_v<ColRef>, "Invalid final column reference");
+        }
+    }
+
+    template<typename Mapper, typename ColRefs, size_t... CIs>
+    auto make_cte_table_using_column_indices(std::string tableName,
+                                             std::vector<std::string> columnNames,
+                                             const ColRefs& finalColRefs,
+                                             std::index_sequence<CIs...>) {
+        return make_cte_table<Mapper>(
+            std::move(tableName),
+            make_cte_column<std::tuple_element_t<CIs, typename Mapper::fields_type>>(std::move(columnNames.at(CIs)),
+                                                                                     std::get<CIs>(finalColRefs))...);
+    }
+}
+#endif
 
 // #include "../sqlite3/sqlite3_types.h"
 //  int64
@@ -19301,11 +19368,19 @@ namespace sqlite_orm::internal {
     struct column_result_of<DBOs, std::reference_wrapper<T>, void> : column_result_of<DBOs, T> {};
 }
 
-// #include "schema/cte_mapping.h"
+// #include "schema/cte.h"
 
 // #include "schema/db_objects.h"
 
-// #include "serialization/cte_column_names_collector.h"
+// #include "serialization/cte_column_names.h"
+
+/** @file
+ *  Purpose: name the columns of a CTE.
+ *
+ *  Intention: placed by `docs/internals/source-layout.md`; serves `cte_db_objects.h`, which maps a CTE as a table, and
+ *  the statement serializer, which writes the column list of a CTE; built where CTEs are, from SQLite 3.8.3 with
+ *  `SQLITE_ORM_WITH_CTE`.
+ */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #if (SQLITE_VERSION_NUMBER >= 3008003) && defined(SQLITE_ORM_WITH_CTE)
@@ -19328,6 +19403,117 @@ namespace sqlite_orm::internal {
 
 // #include "../error_code.h"
 
+// #include "../schema/algorithms/column_lookup.h"
+
+/** @file
+ *  Purpose: find a column across the database objects of a schema.
+ *
+ *  Intention: a schema-level algorithm, placed by `docs/internals/vocabulary-layer.md` "Schema-level algorithms";
+ *  consumes the vocabulary layer.
+ */
+
+#ifndef SQLITE_ORM_IMPORT_STD_MODULE
+#include <string>  //  std::string
+#include <tuple>  //  std::tuple_size, std::tuple_element, std::get
+#endif
+
+// #include "../../functional/index_sequence_util.h"
+
+// #include "../../functional/mpl/convenience.h"
+
+// #include "../../functional/type_traits.h"
+
+// #include "../../vocabulary/node_algorithms.h"
+//  col_index_sequence_of, mapped_type_of_t
+// #include "../../vocabulary/node_traits.h"
+
+// #include "../cte.h"
+
+// #include "../db_objects.h"
+
+// #include "table_lookup.h"
+
+namespace sqlite_orm::internal {
+    /**
+     *  Find column name by its type and member pointer.
+     */
+    template<class Lookup, class F, class DBOs, satisfies<is_db_objects, DBOs> = true>
+    const std::string* find_column_name(const DBOs& dbObjects, F Lookup::* field) {
+        return pick_table<mapped_type_of_t<Lookup>>(dbObjects).find_column_name(field);
+    }
+
+    /**
+     *  Materialize column pointer:
+     *  1. by explicit object type and member pointer.
+     *  2. by moniker and member pointer.
+     *  3. by moniker and alias_holder<>.
+     *
+     *  internal note: `find_column_name()` looks up a column alias in a CTE directly, without going through
+     *  `cte_table<>::find_column_name()`
+     */
+    template<class CP,
+             class DBOs,
+             std::enable_if_t<std::conjunction_v<is_db_objects<DBOs>, is_column_pointer<CP>>, bool> = true>
+    constexpr decltype(auto) materialize_column_pointer(const DBOs&, const CP& cp) {
+        if constexpr (is_alias_holder_v<field_type_t<CP>>) {
+#if (SQLITE_VERSION_NUMBER >= 3008003) && defined(SQLITE_ORM_WITH_CTE)
+            using moniker_type = type_t<CP>;
+            using table_type = schema_pick_table_t<moniker_type, DBOs>;
+            using cte_colrefs_tuple = typename cte_mapper_type_t<table_type>::final_colrefs_tuple;
+            using cte_fields_type = typename cte_mapper_type_t<table_type>::fields_type;
+
+            // lookup the column alias in the final column references
+            using colalias_index = find_tuple_type<cte_colrefs_tuple, field_type_t<CP>>;
+            static_assert(colalias_index::value < std::tuple_size_v<cte_colrefs_tuple>,
+                          "No such column mapped into the CTE");
+
+            return &aliased_field<type_t<field_type_t<CP>>,
+                                  std::tuple_element_t<colalias_index::value, cte_fields_type>>::field;
+#endif
+        } else {
+            return cp.field;
+        }
+    }
+
+    /**
+     *  Find column name by:
+     *  1. by explicit object type and member pointer.
+     *  2. by moniker and member pointer.
+     *  3. by moniker and alias_holder<>.
+     */
+    template<class CP,
+             class DBOs,
+             std::enable_if_t<std::conjunction_v<is_db_objects<DBOs>, is_column_pointer<CP>>, bool> = true>
+    const std::string* find_column_name(const DBOs& dbObjects, const CP& cp) {
+        if constexpr (is_alias_holder_v<field_type_t<CP>>) {
+#if (SQLITE_VERSION_NUMBER >= 3008003) && defined(SQLITE_ORM_WITH_CTE)
+            using moniker_type = type_t<CP>;
+            using table_type = schema_pick_table_t<moniker_type, DBOs>;
+            using cte_colrefs_tuple = typename cte_mapper_type_t<table_type>::final_colrefs_tuple;
+            using column_index_sequence = col_index_sequence_of<elements_type_t<table_type>>;
+
+            // note: even though the columns contain the [`aliased_field<>::*`] we perform the lookup using the column references.
+            // lookup the column alias in the final column references
+            using colalias_index = find_tuple_type<cte_colrefs_tuple, field_type_t<CP>>;
+            static_assert(colalias_index::value < std::tuple_size_v<cte_colrefs_tuple>,
+                          "No such column mapped into the CTE");
+
+            // note: we could "materialize" the alias to an `aliased_field<>::*` and use the regular `cte_table<>::find_column_name()` mechanism;
+            //       however we have the column index already.
+            // lookup column in ordinary_table<>'s elements
+            constexpr size_t ColIdx = index_sequence_value_at<colalias_index::value>(column_index_sequence{});
+            auto& table = pick_table<type_t<CP>>(dbObjects);
+            return &std::get<ColIdx>(table.elements).name;
+#else
+            return nullptr;
+#endif
+        } else {
+            auto field = materialize_column_pointer(dbObjects, cp);
+            return pick_table<type_t<CP>>(dbObjects).find_column_name(field);
+        }
+    }
+}
+//  find_column_name, pick_table
 // #include "../schema/column_identifier.h"
 
 // #include "../vocabulary/node_algorithms.h"
@@ -20876,10 +21062,12 @@ namespace sqlite_orm::internal {
 
 // #include "../builtin/vfs.h"
 
-/** @file The names of SQLite's built-in VFSes (OS interface layers), per platform, and the default one.
+/** @file
+ *  Purpose: name the built-in VFSes.
  *
- *  Like the built-in collations, they are the stock instances of a kind of named object that applications
- *  can register more of (`sqlite3_vfs_register()`); a storage opens its database with any registered one.
+ *  Intention: placed by `docs/internals/source-layout.md` (https://www.sqlite.org/vfs.html); read by
+ *  `execution/storage_options.h` and `execution/connection_holder.h`, which open a database with the VFS a storage
+ *  names.
  */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
@@ -20889,19 +21077,40 @@ namespace sqlite_orm::internal {
 SQLITE_ORM_EXPORT namespace sqlite_orm {
 
 #ifdef SQLITE_ORM_PLATFORM_UNIX
+    /**
+     *  https://www.sqlite.org/vfs.html#standard_unix_vfses
+     */
     inline constexpr std::string_view unix_vfs_name = "unix";
+    /**
+     *  https://www.sqlite.org/vfs.html#standard_unix_vfses
+     */
     inline constexpr std::string_view unix_posix_vfs_name = unix_vfs_name;
+    /**
+     *  https://www.sqlite.org/vfs.html#standard_unix_vfses
+     */
     inline constexpr std::string_view unix_dotfile_vfs_name = "unix-dotfile";
 #ifdef SQLITE_ORM_PLATFORM_APPLE
     inline constexpr std::string_view unix_afp_vfs_name = "unix-afp";
 #endif
+    /**
+     *  https://www.sqlite.org/vfs.html#specifying_which_vfs_to_use
+     */
     inline constexpr std::string_view default_vfs_name = unix_vfs_name;
 #endif
 
 #ifdef SQLITE_ORM_PLATFORM_WIN
+    /**
+     *  https://www.sqlite.org/vfs.html#standard_windows_vfses
+     */
     inline constexpr std::string_view win32_vfs_name = "win32";
+    /**
+     *  https://www.sqlite.org/vfs.html#standard_windows_vfses
+     */
     inline constexpr std::string_view win32_longpath_vfs_name = "win32-longpath";
 
+    /**
+     *  https://www.sqlite.org/vfs.html#specifying_which_vfs_to_use
+     */
     inline constexpr std::string_view default_vfs_name = win32_vfs_name;
 #endif
 }
@@ -21428,20 +21637,17 @@ namespace sqlite_orm::internal {
 
 namespace sqlite_orm::internal {
     /**
-     *  ast_iterator accepts any expression and a callable object
-     *  which will be called for any node of provided expression.
-     *  E.g. if we pass `where(is_equal(5, max(&User::id, 10))` then
-     *  callable object will be called with 5, &User::id and 10.
-     *  ast_iterator is used in finding literals to be bound to
-     *  a statement, and to collect table names.
-     *  
-     *  Note that not all leaves of the expression tree are visited:
-     *  Column expressions can be more complex, but are passed as a whole to the callable.
-     *  Examples are `column_pointer<>` and `alias_qualified_column_t<>`.
-     *  
-     *  To use `ast_iterator` call `iterate_ast(object, callable);`
-     *  
-     *  `T` is an ast element, e.g. where_t
+     *  Purpose: traverse the nodes of an expression tree.
+     *
+     *  Intention: a customization point a node specializes, grammar-matching it as `docs/internals/vocabulary-layer.md`
+     *  "How consumers match a node" holds, and `.claude/skills/add-dsl-node/SKILL.md` adds to it; placed by
+     *  `docs/internals/source-layout.md` "Vocabulary and traversal"; the binding of parameters in `execution/` and
+     *  `result_set/`, the collection of table names and the lookup of a bound value in
+     *  `execution/get_prepared_statement.h` walk through it.
+     *
+     *  The callable handed to `iterate_ast` is called with each leaf: `where(is_equal(5, max(&User::id, 10)))` calls it
+     *  with 5, `&User::id` and 10. Column expressions such as `column_pointer<>` and `alias_qualified_column_t<>` reach
+     *  the callable whole, rather than leaf by leaf.
      */
     template<class T, class SFINAE = void>
     struct ast_iterator {
@@ -22461,16 +22667,11 @@ constexpr bool std::ranges::enable_borrowed_range<sqlite_orm::internal::result_s
 
 // #include "../schema/algorithms/sync_order.h"
 
-/** @file Compile-time computation of the database object synchronization order.
+/** @file
+ *  Purpose: order the database objects of a schema so that each is synced after those SQLite needs before it.
  *
- *  `sync_schema()` must sync database objects in dependency order, not in declaration order:
- *  SQLite refuses to create an index or a trigger whose target table (or view) doesn't exist yet,
- *  and recreating a table (or a view) destroys its dependent indexes and triggers,
- *  which therefore must be synced afterwards in order to be recreated.
- *
- *  These are the only hard creation-time dependencies in SQLite -
- *  foreign keys, view selects, trigger bodies and fts5 external content are validated lazily
- *  at DML time and don't constrain the order.
+ *  Intention: a schema-level algorithm, placed by `docs/internals/vocabulary-layer.md` "Schema-level algorithms";
+ *  consumes the vocabulary layer.
  */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
@@ -22506,6 +22707,12 @@ namespace sqlite_orm::internal {
      *  until after their target table or view.
      *  The dependency graph is trivially acyclic since indexes and triggers depend on tables and views only,
      *  which in turn depend on nothing.
+     *
+     *  `sync_schema()` syncs the database objects in this order: SQLite creates an index or a trigger
+     *  once its target table or view exists, and recreating a table or a view drops its indexes and triggers,
+     *  which are synced after it and so recreated.
+     *  These are SQLite's creation-time dependencies; foreign keys, view selects, trigger bodies
+     *  and the external content of an FTS5 table are resolved when a statement runs, and leave the order free.
      */
     template<class... DBO>
     constexpr std::array<size_t, sizeof...(DBO)> compute_sync_order() {
@@ -22571,14 +22778,28 @@ namespace sqlite_orm::internal {
     using sync_order_sequence_t = typename sync_order_of<Tpl>::type;
 }
 
-// #include "../schema/algorithms/table_filters.h"
+// #include "../schema/algorithms/table_facts.h"
 
-/** @file Selection of the base tables or views within a tuple of database objects, and computations over them.
+/** @file
+ *  Purpose: state what holds of the tables of a schema and their columns.
+ *
+ *  Intention: a schema-level algorithm, placed by `docs/internals/vocabulary-layer.md` "Schema-level algorithms";
+ *  consumes the vocabulary layer.
  */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
+#include <string>  //  std::string
+#include <tuple>  //  std::tuple_size, std::get
 #include <type_traits>  //  std::remove_pointer
 #endif
+
+// #include "../../functional/cxx_polyfill/type_traits.h"
+
+// #include "../../functional/field_of.h"
+
+// #include "../../functional/member_traits.h"
+
+// #include "../../functional/mpl/convenience.h"
 
 // #include "../../functional/tuple_helper/tuple_filter.h"
 
@@ -22586,36 +22807,109 @@ namespace sqlite_orm::internal {
 
 // #include "../../functional/type_traits.h"
 
+// #include "../../vocabulary/node_algorithms.h"
+
+// #include "../../vocabulary/node_fwd.h"
+//  insertable_table_definition, column_field
 // #include "../../vocabulary/node_traits.h"
+
+// #include "../column_identifier.h"
 
 // #include "../db_objects.h"
 
+// #include "column_lookup.h"
+
 namespace sqlite_orm::internal {
     /**
-     *  The positions of the base tables in a tuple of database objects.
-     */
-    template<class DBOs>
-    using tables_index_sequence = filter_tuple_sequence_t<DBOs, is_base_table>;
-
-#ifdef SQLITE_ORM_WITH_VIEW
-    /**
-     *  The positions of the views in a tuple of database objects.
-     */
-    template<class DBOs>
-    using views_index_sequence = filter_tuple_sequence_t<DBOs, is_view>;
-#endif
-
-    /**
-     *  The number of foreign keys over all base tables of a tuple of database objects.
+     *  The number of foreign keys over all ordinary tables of a tuple of database objects.
      */
     template<class DBOs, satisfies<is_db_objects, DBOs> = true>
     constexpr int foreign_keys_count() {
         int res = 0;
-        iterate_tuple<DBOs>(tables_index_sequence<DBOs>{}, [&res](const auto* dummy) {
+        iterate_tuple<DBOs>(ordinary_tables_index_sequence<DBOs>{}, [&res](const auto* dummy) {
             using table_type = std::remove_pointer_t<decltype(dummy)>;
             res += table_type::template count_of<is_foreign_key>();
         });
         return res;
+    }
+
+    template<class... Cs, class G, class S>
+    bool table_primary_key_contains([[maybe_unused]] const insertable_table_definition<Cs...>& definition,
+                                    [[maybe_unused]] const column_field<G, S>& column) {
+        bool res = false;
+        // note: though `visit_table_primary_key()` does no work if a column primary key exists, we try to save the compiler some work with this check up front
+        if constexpr (/*bool hasNoColumnPK =*/!insertable_table_definition<Cs...>::template count_of_columns_with<
+                      is_primary_key>()) {
+            definition.visit_table_primary_key([&column, &res](auto& primaryKey) {
+                using colrefs_tuple = decltype(primaryKey._columns);
+                using same_type_index_sequence =
+                    filter_tuple_sequence_t<colrefs_tuple,
+                                            check_if_is_type<member_field_type_t<G>>::template fn,
+                                            member_field_type_t>;
+                iterate_tuple(primaryKey._columns, same_type_index_sequence{}, [&res, &column](auto& memberPointer) {
+                    if (compare_fields(memberPointer, column.member_pointer) ||
+                        compare_fields(memberPointer, column.setter)) {
+                        res = true;
+                    }
+                });
+            });
+        }
+        return res;
+    }
+
+    template<class... Cs, class G, class S>
+    bool is_single_table_primary_key([[maybe_unused]] const insertable_table_definition<Cs...>& definition,
+                                     [[maybe_unused]] const column_field<G, S>& column) {
+        bool res = false;
+        // note: though `visit_table_primary_key()` does no work if a column primary key exists, we try to save the compiler some work with this check up front
+        if constexpr (/*bool hasNoColumnPK =*/!insertable_table_definition<Cs...>::template count_of_columns_with<
+                      is_primary_key>()) {
+            definition.visit_table_primary_key([&column, &res](auto& primaryKey) {
+                // note: use `decltype(primaryKey)` instead of `decltype(primaryKey.columns)` otherwise msvc 141 chokes on the `if constexpr` below
+                using colrefs_tuple = columns_tuple_t<polyfill::remove_cvref_t<decltype(primaryKey)>>;
+                if constexpr (std::tuple_size<colrefs_tuple>::value == 1) {
+                    auto& memberPointer = std::get<0>(primaryKey._columns);
+                    if (compare_fields(memberPointer, column.member_pointer) ||
+                        compare_fields(memberPointer, column.setter)) {
+                        res = true;
+                    }
+                }
+            });
+        }
+        return res;
+    }
+
+    /**
+     *  Checks whether the column with the specified name has a column-level `UNIQUE` constraint
+     *  or is contained in a table-level `UNIQUE` constraint of the given table.
+     */
+    template<class Table, class DBOs, satisfies<is_db_objects, DBOs> = true>
+    bool is_column_unique(const DBOs& dbObjects, const Table& table, const std::string& name) {
+        using elements_type = elements_type_t<Table>;
+
+        bool result = false;
+        iterate_tuple(table.elements,
+                      col_index_sequence_with<elements_type, is_unique>{},
+                      [&result, &name](const column_identifier& column) {
+                          if (column.name == name) {
+                              result = true;
+                          }
+                      });
+        if (!result) {
+            iterate_tuple(
+                table.elements,
+                filter_tuple_sequence_t<elements_type, is_unique>{},
+                [&dbObjects, &result, &name](auto& uniqueConstraint) {
+                    iterate_tuple(uniqueConstraint.columns, [&dbObjects, &result, &name](auto& columnExpression) {
+                        if (const std::string* columnName = find_column_name(dbObjects, columnExpression)) {
+                            if (*columnName == name) {
+                                result = true;
+                            }
+                        }
+                    });
+                });
+        }
+        return result;
     }
 }
 
@@ -22623,7 +22917,333 @@ namespace sqlite_orm::internal {
 // basic_generated_always
 // #include "../serialization/serializer_context.h"
 
-// #include "../serialization/serializing_util.h"
+// #include "../serialization/statement_serializer.h"
+
+#ifndef SQLITE_ORM_IMPORT_STD_MODULE
+#include <sstream>  //  std::ostringstream
+#include <string>  //  std::string
+#include <string_view>  //  std::string_view
+#include <type_traits>  //  std::enable_if, std::remove_pointer, std::remove_reference, std::remove_cvref, std::disjunction
+#include <utility>  //  std::make_pair
+#include <vector>  //  std::vector
+#ifndef SQLITE_ORM_OMIT_CODECVT
+#include <codecvt>  //  std::codecvt_utf8_utf16
+#include <locale>  // std::wstring_convert
+#endif
+#include <array>
+#include <functional>  //  std::invoke
+#include <list>  //  std::list
+#include <memory>
+#ifdef SQLITE_ORM_CPP20_LIB_RANGES_SUPPORTED
+#include <ranges>  //  std::views::transform
+#endif
+#endif
+
+// #include "../functional/cxx_polyfill/functional.h"
+// polyfill::identity
+// #include "../functional/cxx_polyfill/type_traits.h"
+// std::remove_cvref, std::disjunction
+// #include "../functional/always_default.h"
+
+namespace sqlite_orm::internal {
+    /*  
+     *  Function object whose variadic call operator always returns the default constructed value of its template parameter type.
+     */
+    template<class R>
+    struct always_default_of {
+        template<class... Args>
+        SQLITE_ORM_STATIC_CALLOP constexpr R operator()(Args&&...) SQLITE_ORM_OR_CONST_CALLOP {
+            return R();
+        }
+
+        using is_transparent = int;
+    };
+
+    template<class R>
+    constexpr always_default_of<R> always_default{};
+}
+
+// #include "../functional/gsl.h"
+
+// #include "../functional/mpl/convenience.h"
+
+// #include "../functional/ref_unwrapping.h"
+//  forward_lvalue_ref
+// #include "../functional/tuple_helper/tuple_filter.h"
+
+// #include "../functional/type_traits.h"
+
+// #include "../ast/crud/insert.h"
+// conflict_action
+// #include "../ast/crud/set.h"
+
+// #include "../ast/literal.h"
+
+// #include "../ast/result_columns.h"
+
+// #include "../builtin/collations.h"
+//  collate_argument_to_string
+// #include "../error_code.h"
+
+// #include "../execution/prepared_statement.h"
+
+// #include "../marshaling/field_printer.h"
+
+// #include "../marshaling/statement_binder.h"
+
+// #include "../schema/algorithms/table_facts.h"
+//  table_primary_key_contains, is_single_table_primary_key
+// #include "../schema/constraints/generated_always.h"
+// basic_generated_always
+// #include "../schema/constraints/primary_key.h"
+// conflict_clause_t
+// #include "../type_mapping/type_printer.h"
+
+// #include "../vocabulary/node_algorithms.h"
+
+// #include "../vocabulary/node_fwd.h"
+// column_constraints
+// #include "../vocabulary/node_traits.h"
+
+// #include "column_expressions_collector.h"
+
+#ifndef SQLITE_ORM_IMPORT_STD_MODULE
+#include <functional>  //  std::reference_wrapper
+#include <string>  //  std::string
+#include <system_error>
+#include <type_traits>  //  std::is_base_of
+#include <utility>  //  std::move
+#include <vector>  //  std::vector
+#endif
+
+// #include "../functional/mpl/convenience.h"
+
+// #include "../functional/tuple_helper/tuple_iteration.h"
+
+// #include "../functional/type_traits.h"
+
+// #include "../error_code.h"
+
+// #include "../schema/algorithms/table_lookup.h"
+//  pick_table
+// #include "../schema/column_identifier.h"
+
+// #include "../schema/table_identifier.h"
+
+// #include "../vocabulary/node_algorithms.h"
+// access_column_expression, mapped_type_of_t
+// #include "../vocabulary/node_traits.h"
+
+// #include "quoting.h"
+
+namespace sqlite_orm::internal {
+    template<class T, class Ctx>
+    auto serialize(const T& t, const Ctx& context);
+
+    template<class T, class Ctx>
+    std::vector<std::string>& collect_table_column_expressions(std::vector<std::string>& collectedExpressions,
+                                                               bool definedOrder,
+                                                               const Ctx& context) {
+        if (definedOrder) {
+            auto& table = pick_table<mapped_type_of_t<T>>(context.db_objects);
+            collectedExpressions.reserve(collectedExpressions.size() + table.template count_of<is_column>());
+            table.for_each_column([qualified = !context.omit_table_name,
+                                   &tableName = table.name,
+                                   &collectedExpressions](const column_identifier& column) {
+                if constexpr (is_alias_v<T>) {
+                    collectedExpressions.push_back(quote_identifier(alias_extractor<T>::extract()) + "." +
+                                                   quote_identifier(column.name));
+                } else if (qualified) {
+                    collectedExpressions.push_back(quote_identifier(tableName) + "." + quote_identifier(column.name));
+                } else {
+                    collectedExpressions.push_back(quote_identifier(column.name));
+                }
+            });
+        } else {
+            collectedExpressions.reserve(collectedExpressions.size() + 1);
+            if constexpr (is_alias_v<T>) {
+                collectedExpressions.push_back(quote_identifier(alias_extractor<T>::extract()) + ".*");
+            } else if (!context.omit_table_name) {
+                const table_identifier& table = pick_table<mapped_type_of_t<T>>(context.db_objects);
+                collectedExpressions.push_back(quote_identifier(table.name) + ".*");
+            } else {
+                collectedExpressions.emplace_back("*");
+            }
+        }
+
+        return collectedExpressions;
+    }
+
+    /**
+     *  Purpose: expand the column expression of a select into its result columns, as SQL text.
+     *
+     *  Intention: a helper of the statement serializer, which alone includes it, placed by
+     *  `docs/internals/source-layout.md`.
+     */
+    struct column_expressions_collector {
+        /** 
+         *  The default implementation simply serializes the passed argument.
+         */
+        template<class E, class Ctx>
+        std::vector<std::string>& operator()(const E& expression, const Ctx& context) {
+            // ...
+            if constexpr (polyfill::is_specialization_of_v<E, std::reference_wrapper>) {
+                return (*this)(expression.get(), context);
+            }
+            // ...
+            else if constexpr (is_asterisk_v<E> || is_object_node_v<E>) {
+                return collect_table_column_expressions<type_t<E>>(this->collectedExpressions,
+                                                                   expression.defined_order,
+                                                                   context);
+            }
+            // ...
+            else if constexpr (is_columns_v<E> || is_struct_v<E>) {
+                this->collectedExpressions.reserve(this->collectedExpressions.size() + expression.count);
+                iterate_tuple(expression.columns, [this, &context](auto& colExpr) {
+                    (*this)(colExpr, context);
+                });
+                // note: `capacity() > size()` can occur in case `asterisk_t<>` does spell out the columns in defined order
+                if constexpr (tuple_has<columns_type_t<E>, is_asterisk>::value) {
+                    this->collectedExpressions.shrink_to_fit();
+                }
+                return this->collectedExpressions;
+            }
+            // ...
+            else {
+                std::string columnExpression = serialize(expression, context);
+                if (columnExpression.empty()) {
+                    throw std::system_error{orm_error_code::column_not_found};
+                }
+                this->collectedExpressions.reserve(this->collectedExpressions.size() + 1);
+                this->collectedExpressions.push_back(std::move(columnExpression));
+                return this->collectedExpressions;
+            }
+        }
+
+        std::vector<std::string> collectedExpressions;
+    };
+
+    template<class T, class Ctx>
+    std::vector<std::string> collect_column_expressions(const T& expression, const Ctx& context) {
+        column_expressions_collector collector;
+        return collector(access_column_expression(expression), context);
+    }
+}
+
+// #include "cte_column_names.h"
+
+// #include "order_by_serializer.h"
+
+#ifndef SQLITE_ORM_IMPORT_STD_MODULE
+#include <array>
+#include <sstream>  //  std::ostringstream
+#include <string>  //  std::string
+#include <utility>  //  std::exchange
+#endif
+
+// #include "../functional/gsl.h"
+
+// #include "../functional/type_traits.h"
+
+// #include "../ast/order_by.h"
+//  order_by_base, dynamic_order_by_entry_t
+// #include "../vocabulary/node_fwd.h"
+// order_by_base
+// #include "../vocabulary/node_traits.h"
+
+namespace sqlite_orm::internal {
+    /**
+     *  Purpose: write the ordering terms of an ORDER BY clause as SQL text.
+     *
+     *  Intention: a part of the statement serializer, which alone includes it, placed by
+     *  `docs/internals/source-layout.md`; `streaming.h` streams a list of ordering terms through it.
+     */
+    template<class T, class SFINAE = void>
+    struct order_by_serializer;
+
+    template<class T, class Ctx>
+    std::string serialize_order_by(const T& t, const Ctx& context) {
+        order_by_serializer<T> serializer;
+        return serializer(t, context);
+    }
+
+    inline void seralize_collate(std::ostream& ss, const order_by_base& orderBy) {
+        if (!orderBy._collate_argument.empty()) {
+            ss << " COLLATE " << orderBy._collate_argument;
+        }
+        switch (orderBy._order) {
+            case 1:
+                ss << " ASC";
+                break;
+            case -1:
+                ss << " DESC";
+                break;
+        }
+#if SQLITE_VERSION_NUMBER >= 3030000
+        switch (orderBy._nulls) {
+            case 1:
+                ss << " NULLS FIRST";
+                break;
+            case -1:
+                ss << " NULLS LAST";
+                break;
+        }
+#endif
+    }
+
+    template<class T>
+    struct order_by_serializer<T, match_if<is_order_by, T>> {
+        using statement_type = T;
+
+        template<class Ctx>
+        SQLITE_ORM_STATIC_CALLOP std::string operator()(const statement_type& orderBy,
+                                                        const Ctx& context) SQLITE_ORM_OR_CONST_CALLOP {
+            std::ostringstream ss;
+            auto newContext = context;
+            newContext.omit_table_name = false;
+
+            ss << serialize(orderBy._expression, newContext);
+            seralize_collate(ss, orderBy);
+            return ss.str();
+        }
+    };
+
+    template<class T>
+    struct order_by_serializer<T, match_if<is_dynamic_order_by, T>> {
+        using statement_type = T;
+
+        template<class Ctx>
+        SQLITE_ORM_STATIC_CALLOP std::string operator()(const statement_type& orderBy,
+                                                        const Ctx&) SQLITE_ORM_OR_CONST_CALLOP {
+            std::ostringstream ss;
+            static constexpr std::array<orm_gsl::czstring, 2> sep = {", ", ""};
+#ifdef SQLITE_ORM_CPP_INITSTMT_RANGE_BASED_FOR_SUPPORTED
+            for (bool first = true; const dynamic_order_by_entry_t& entry: orderBy) {
+                ss << sep[std::exchange(first, false)] << entry.name;
+                seralize_collate(ss, entry);
+            }
+#else
+            bool first = true;
+            for (const dynamic_order_by_entry_t& entry: orderBy) {
+                ss << sep[std::exchange(first, false)] << entry.name;
+                seralize_collate(ss, entry);
+            }
+#endif
+            return ss.str();
+        }
+    };
+}
+
+// #include "quoting.h"
+
+// #include "streaming.h"
+
+/** @file
+ *  Purpose: stream pieces of SQL text into the statement being written.
+ *
+ *  Intention: placed by `docs/internals/source-layout.md`; used by the statement serializer and by `execution/`, whose
+ *  storage and PRAGMAs write some statements directly.
+ */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #include <array>
@@ -22650,6 +23270,8 @@ namespace sqlite_orm::internal {
 
 // #include "../error_code.h"
 
+// #include "../schema/algorithms/table_lookup.h"
+//  pick_table
 // #include "../schema/column_identifier.h"
 
 // #include "../vocabulary/node_fwd.h"
@@ -23098,316 +23720,6 @@ namespace sqlite_orm::internal {
     }
 }
 
-// #include "../serialization/statement_serializer.h"
-
-#ifndef SQLITE_ORM_IMPORT_STD_MODULE
-#include <sstream>  //  std::ostringstream
-#include <string>  //  std::string
-#include <string_view>  //  std::string_view
-#include <type_traits>  //  std::enable_if, std::remove_pointer, std::remove_reference, std::remove_cvref, std::disjunction
-#include <utility>  //  std::make_pair
-#include <vector>  //  std::vector
-#ifndef SQLITE_ORM_OMIT_CODECVT
-#include <codecvt>  //  std::codecvt_utf8_utf16
-#include <locale>  // std::wstring_convert
-#endif
-#include <array>
-#include <functional>  //  std::invoke
-#include <list>  //  std::list
-#include <memory>
-#ifdef SQLITE_ORM_CPP20_LIB_RANGES_SUPPORTED
-#include <ranges>  //  std::views::transform
-#endif
-#endif
-
-// #include "../functional/cxx_polyfill/functional.h"
-// polyfill::identity
-// #include "../functional/cxx_polyfill/type_traits.h"
-// std::remove_cvref, std::disjunction
-// #include "../functional/always_default.h"
-
-namespace sqlite_orm::internal {
-    /*  
-     *  Function object whose variadic call operator always returns the default constructed value of its template parameter type.
-     */
-    template<class R>
-    struct always_default_of {
-        template<class... Args>
-        SQLITE_ORM_STATIC_CALLOP constexpr R operator()(Args&&...) SQLITE_ORM_OR_CONST_CALLOP {
-            return R();
-        }
-
-        using is_transparent = int;
-    };
-
-    template<class R>
-    constexpr always_default_of<R> always_default{};
-}
-
-// #include "../functional/gsl.h"
-
-// #include "../functional/mpl/convenience.h"
-
-// #include "../functional/ref_unwrapping.h"
-//  forward_lvalue_ref
-// #include "../functional/tuple_helper/tuple_filter.h"
-
-// #include "../functional/type_traits.h"
-
-// #include "../ast/crud/insert.h"
-// conflict_action
-// #include "../ast/crud/set.h"
-
-// #include "../ast/literal.h"
-
-// #include "../ast/result_columns.h"
-
-// #include "../builtin/collations.h"
-//  collate_argument_to_string
-// #include "../error_code.h"
-
-// #include "../execution/prepared_statement.h"
-
-// #include "../marshaling/field_printer.h"
-
-// #include "../marshaling/statement_binder.h"
-
-// #include "../schema/constraints/generated_always.h"
-// basic_generated_always
-// #include "../schema/constraints/primary_key.h"
-// conflict_clause_t
-// #include "../type_mapping/type_printer.h"
-
-// #include "../vocabulary/node_algorithms.h"
-
-// #include "../vocabulary/node_fwd.h"
-// column_constraints
-// #include "../vocabulary/node_traits.h"
-
-// #include "column_expressions_collector.h"
-
-#ifndef SQLITE_ORM_IMPORT_STD_MODULE
-#include <functional>  //  std::reference_wrapper
-#include <string>  //  std::string
-#include <system_error>
-#include <type_traits>  //  std::is_base_of
-#include <utility>  //  std::move
-#include <vector>  //  std::vector
-#endif
-
-// #include "../functional/mpl/convenience.h"
-
-// #include "../functional/tuple_helper/tuple_iteration.h"
-
-// #include "../functional/type_traits.h"
-
-// #include "../error_code.h"
-
-// #include "../schema/algorithms/table_lookup.h"
-//  pick_table
-// #include "../schema/column_identifier.h"
-
-// #include "../schema/table_identifier.h"
-
-// #include "../vocabulary/node_algorithms.h"
-// access_column_expression, mapped_type_of_t
-// #include "../vocabulary/node_traits.h"
-
-// #include "quoting.h"
-
-namespace sqlite_orm::internal {
-    template<class T, class Ctx>
-    auto serialize(const T& t, const Ctx& context);
-
-    template<class T, class Ctx>
-    std::vector<std::string>& collect_table_column_expressions(std::vector<std::string>& collectedExpressions,
-                                                               bool definedOrder,
-                                                               const Ctx& context) {
-        if (definedOrder) {
-            auto& table = pick_table<mapped_type_of_t<T>>(context.db_objects);
-            collectedExpressions.reserve(collectedExpressions.size() + table.template count_of<is_column>());
-            table.for_each_column([qualified = !context.omit_table_name,
-                                   &tableName = table.name,
-                                   &collectedExpressions](const column_identifier& column) {
-                if constexpr (is_alias_v<T>) {
-                    collectedExpressions.push_back(quote_identifier(alias_extractor<T>::extract()) + "." +
-                                                   quote_identifier(column.name));
-                } else if (qualified) {
-                    collectedExpressions.push_back(quote_identifier(tableName) + "." + quote_identifier(column.name));
-                } else {
-                    collectedExpressions.push_back(quote_identifier(column.name));
-                }
-            });
-        } else {
-            collectedExpressions.reserve(collectedExpressions.size() + 1);
-            if constexpr (is_alias_v<T>) {
-                collectedExpressions.push_back(quote_identifier(alias_extractor<T>::extract()) + ".*");
-            } else if (!context.omit_table_name) {
-                const table_identifier& table = pick_table<mapped_type_of_t<T>>(context.db_objects);
-                collectedExpressions.push_back(quote_identifier(table.name) + ".*");
-            } else {
-                collectedExpressions.emplace_back("*");
-            }
-        }
-
-        return collectedExpressions;
-    }
-
-    /** @short Column expression collector.
-     */
-    struct column_expressions_collector {
-        /** 
-         *  The default implementation simply serializes the passed argument.
-         */
-        template<class E, class Ctx>
-        std::vector<std::string>& operator()(const E& expression, const Ctx& context) {
-            // ...
-            if constexpr (polyfill::is_specialization_of_v<E, std::reference_wrapper>) {
-                return (*this)(expression.get(), context);
-            }
-            // ...
-            else if constexpr (is_asterisk_v<E> || is_object_node_v<E>) {
-                return collect_table_column_expressions<type_t<E>>(this->collectedExpressions,
-                                                                   expression.defined_order,
-                                                                   context);
-            }
-            // ...
-            else if constexpr (is_columns_v<E> || is_struct_v<E>) {
-                this->collectedExpressions.reserve(this->collectedExpressions.size() + expression.count);
-                iterate_tuple(expression.columns, [this, &context](auto& colExpr) {
-                    (*this)(colExpr, context);
-                });
-                // note: `capacity() > size()` can occur in case `asterisk_t<>` does spell out the columns in defined order
-                if constexpr (tuple_has<columns_type_t<E>, is_asterisk>::value) {
-                    this->collectedExpressions.shrink_to_fit();
-                }
-                return this->collectedExpressions;
-            }
-            // ...
-            else {
-                std::string columnExpression = serialize(expression, context);
-                if (columnExpression.empty()) {
-                    throw std::system_error{orm_error_code::column_not_found};
-                }
-                this->collectedExpressions.reserve(this->collectedExpressions.size() + 1);
-                this->collectedExpressions.push_back(std::move(columnExpression));
-                return this->collectedExpressions;
-            }
-        }
-
-        std::vector<std::string> collectedExpressions;
-    };
-
-    template<class T, class Ctx>
-    std::vector<std::string> collect_column_expressions(const T& expression, const Ctx& context) {
-        column_expressions_collector collector;
-        return collector(access_column_expression(expression), context);
-    }
-}
-
-// #include "cte_column_names_collector.h"
-
-// #include "order_by_serializer.h"
-
-#ifndef SQLITE_ORM_IMPORT_STD_MODULE
-#include <array>
-#include <sstream>  //  std::ostringstream
-#include <string>  //  std::string
-#include <utility>  //  std::exchange
-#endif
-
-// #include "../functional/gsl.h"
-
-// #include "../functional/type_traits.h"
-
-// #include "../ast/order_by.h"
-//  order_by_base, dynamic_order_by_entry_t
-// #include "../vocabulary/node_fwd.h"
-// order_by_base
-// #include "../vocabulary/node_traits.h"
-
-namespace sqlite_orm::internal {
-    template<class T, class SFINAE = void>
-    struct order_by_serializer;
-
-    template<class T, class Ctx>
-    std::string serialize_order_by(const T& t, const Ctx& context) {
-        order_by_serializer<T> serializer;
-        return serializer(t, context);
-    }
-
-    inline void seralize_collate(std::ostream& ss, const order_by_base& orderBy) {
-        if (!orderBy._collate_argument.empty()) {
-            ss << " COLLATE " << orderBy._collate_argument;
-        }
-        switch (orderBy._order) {
-            case 1:
-                ss << " ASC";
-                break;
-            case -1:
-                ss << " DESC";
-                break;
-        }
-#if SQLITE_VERSION_NUMBER >= 3030000
-        switch (orderBy._nulls) {
-            case 1:
-                ss << " NULLS FIRST";
-                break;
-            case -1:
-                ss << " NULLS LAST";
-                break;
-        }
-#endif
-    }
-
-    template<class T>
-    struct order_by_serializer<T, match_if<is_order_by, T>> {
-        using statement_type = T;
-
-        template<class Ctx>
-        SQLITE_ORM_STATIC_CALLOP std::string operator()(const statement_type& orderBy,
-                                                        const Ctx& context) SQLITE_ORM_OR_CONST_CALLOP {
-            std::ostringstream ss;
-            auto newContext = context;
-            newContext.omit_table_name = false;
-
-            ss << serialize(orderBy._expression, newContext);
-            seralize_collate(ss, orderBy);
-            return ss.str();
-        }
-    };
-
-    template<class T>
-    struct order_by_serializer<T, match_if<is_dynamic_order_by, T>> {
-        using statement_type = T;
-
-        template<class Ctx>
-        SQLITE_ORM_STATIC_CALLOP std::string operator()(const statement_type& orderBy,
-                                                        const Ctx&) SQLITE_ORM_OR_CONST_CALLOP {
-            std::ostringstream ss;
-            ss << static_cast<std::string>(orderBy) << " ";
-            static constexpr std::array<orm_gsl::czstring, 2> sep = {", ", ""};
-#ifdef SQLITE_ORM_CPP_INITSTMT_RANGE_BASED_FOR_SUPPORTED
-            for (bool first = true; const dynamic_order_by_entry_t& entry: orderBy) {
-                ss << sep[std::exchange(first, false)] << entry.name;
-                seralize_collate(ss, entry);
-            }
-#else
-            bool first = true;
-            for (const dynamic_order_by_entry_t& entry: orderBy) {
-                ss << sep[std::exchange(first, false)] << entry.name;
-                seralize_collate(ss, entry);
-            }
-#endif
-            return ss.str();
-        }
-    };
-}
-
-// #include "quoting.h"
-
-// #include "serializing_util.h"
-
 // #include "table_name_collector.h"
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
@@ -23431,6 +23743,13 @@ namespace sqlite_orm::internal {
         table_name_set table_names;
     };
 
+    /**
+     *  Purpose: find the tables an expression refers to.
+     *
+     *  Intention: a callable for `traversal/ast_iterator.h`, placed by `docs/internals/source-layout.md`; serves the
+     *  statement serializer where a statement leaves its tables implicit, and the dynamic SET of
+     *  `ast/crud/set_definitions.h`.
+     */
     template<class DBOs>
     struct table_name_collector : table_name_collector_base {
         using db_objects_type = DBOs;
@@ -23488,6 +23807,14 @@ namespace sqlite_orm::internal {
 }
 
 namespace sqlite_orm::internal {
+    /**
+     *  Purpose: write a node of the DSL or of the schema as SQL text.
+     *
+     *  Intention: a customization point a node specializes, grammar-matching it as `docs/internals/vocabulary-layer.md`
+     *  "How consumers match a node" holds, and `.claude/skills/add-dsl-node/SKILL.md` adds to it; placed by
+     *  `docs/internals/source-layout.md`; draws on the helpers of `serialization/`, and on `type_mapping/` and
+     *  `marshaling/` for the types and values it writes; the storage runs the SQL it writes.
+     */
     template<class T, class SFINAE = void>
     struct statement_serializer;
 
@@ -23572,7 +23899,7 @@ namespace sqlite_orm::internal {
     };
 
     template<class Table>
-    struct statement_serializer<Table, std::enable_if_t<is_base_table_v<Table>>> {
+    struct statement_serializer<Table, std::enable_if_t<is_ordinary_table_v<Table>>> {
         using statement_type = Table;
 
         template<class Ctx>
@@ -25690,8 +26017,7 @@ namespace sqlite_orm::internal {
         SQLITE_ORM_STATIC_CALLOP std::string operator()(const statement_type& orderBy,
                                                         const Ctx& context) SQLITE_ORM_OR_CONST_CALLOP {
             std::ostringstream ss;
-            ss << static_cast<std::string>(orderBy) << " ";
-            ss << serialize_order_by(orderBy, context);
+            ss << "ORDER BY " << serialize_order_by(orderBy, context);
             return ss.str();
         }
     };
@@ -25703,7 +26029,7 @@ namespace sqlite_orm::internal {
         template<class Ctx>
         SQLITE_ORM_STATIC_CALLOP std::string operator()(const statement_type& orderBy,
                                                         const Ctx& context) SQLITE_ORM_OR_CONST_CALLOP {
-            return serialize_order_by(orderBy, context);
+            return "ORDER BY " + serialize_order_by(orderBy, context);
         }
     };
 
@@ -25715,7 +26041,7 @@ namespace sqlite_orm::internal {
         SQLITE_ORM_STATIC_CALLOP std::string operator()(const statement_type& orderBy,
                                                         const Ctx& context) SQLITE_ORM_OR_CONST_CALLOP {
             std::ostringstream ss;
-            ss << static_cast<std::string>(orderBy) << " " << streaming_expressions_tuple(orderBy.args, context);
+            ss << "ORDER BY " << streaming_expressions_tuple(orderBy.args, context);
             return ss.str();
         }
     };
@@ -25907,6 +26233,8 @@ namespace sqlite_orm::internal {
         }
     };
 }
+
+// #include "../serialization/streaming.h"
 
 // #include "../sqlite3/sqlite3_statements.h"
 
@@ -26195,7 +26523,7 @@ namespace sqlite_orm::internal {
 
 // #include "../serialization/quoting.h"
 
-// #include "../serialization/serializing_util.h"
+// #include "../serialization/streaming.h"
 
 // #include "../sqlite3/sqlite3_errors.h"
 
@@ -26438,7 +26766,7 @@ namespace sqlite_orm::internal {
 
 // #include "../marshaling/row_extractor.h"
 
-// #include "../serialization/serializing_util.h"
+// #include "../serialization/streaming.h"
 
 // #include "../sqlite3/sqlite3_statements.h"
 
@@ -30076,7 +30404,7 @@ namespace sqlite_orm::internal {
         }
 #endif
 
-        template<class Table, satisfies<is_base_table, Table> = true>
+        template<class Table, satisfies<is_ordinary_table, Table> = true>
         sync_schema_result schema_status(const Table& table, sqlite3* db, bool preserve, bool* attempt_to_preserve) {
             if (attempt_to_preserve) {
                 *attempt_to_preserve = true;
@@ -30248,11 +30576,11 @@ namespace sqlite_orm::internal {
         }
 #endif
 
-        template<class Table, satisfies<is_base_table, Table> = true>
+        template<class Table, satisfies<is_ordinary_table, Table> = true>
         sync_schema_result sync_dbo(const Table& table, sqlite3* db, bool preserve);
 
-        template<class Table, satisfies<is_base_table, Table> = true>
-        sync_schema_result sync_regular_base_table(const Table& table, sqlite3* db, bool preserve);
+        template<class Table, satisfies<is_ordinary_table, Table> = true>
+        sync_schema_result sync_ordinary_table(const Table& table, sqlite3* db, bool preserve);
 
         template<class C>
         void add_column(sqlite3* db, const std::string& tableName, const C& column) const {
@@ -30808,7 +31136,7 @@ namespace sqlite_orm::internal {
 
 // #include "execution/storage_definitions.h"
 
-/** @file Out-of-class definitions of the storage members synchronizing a base table's schema, which need the
+/** @file Out-of-class definitions of the storage members synchronizing an ordinary table's schema, which need the
  *  schema table (`builtin/dbos/sqlite_schema.h`); they also keep the lengthy schema synchronization apart from
  *  the storage interface in `storage.h`.
  */
@@ -30826,6 +31154,13 @@ namespace sqlite_orm::internal {
 
 // #include "../builtin/dbos/sqlite_schema.h"
 
+/** @file
+ *  Purpose: represent the schema table.
+ *
+ *  Intention: a database object SQLite or an extension provides, placed by `docs/internals/source-layout.md`; built on
+ *  the nodes of `schema/`, gathered by `builtin/dbos.h`.
+ */
+
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #include <string>  //  std::string
 #endif
@@ -30836,7 +31171,7 @@ namespace sqlite_orm::internal {
 
 // #include "../../schema/column.h"
 
-// #include "../../schema/table.h"
+// #include "../../schema/ordinary_table.h"
 
 SQLITE_ORM_EXPORT namespace sqlite_orm {
     /** 
@@ -30847,6 +31182,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      *  One can infer this fact from the following SQL statement:
      *  It qualifies the set of columns, but bails out with error "no such table: sqlite_schema": `SELECT sqlite_schema.* from sqlite_schema`.
      *  Hence we keep its previous table name `sqlite_master`, and provide `sqlite_schema` as a table alias in sqlite_orm.
+     *
+     *  https://www.sqlite.org/schematab.html
      */
     struct sqlite_master {
         std::string type;
@@ -30860,6 +31197,9 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 #endif
     };
 
+    /**
+     *  https://www.sqlite.org/schematab.html
+     */
     inline auto make_sqlite_schema_table() {
         return make_table("sqlite_master",
                           make_column("type", &sqlite_master::type),
@@ -30881,7 +31221,7 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
 // #include "../schema/column_identifier.h"
 
-// #include "../serialization/serializing_util.h"
+// #include "../serialization/streaming.h"
 
 // #include "../sqlite3/sqlite3_errors.h"
 
@@ -30893,20 +31233,20 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
 namespace sqlite_orm::internal {
     template<class... DBO>
-    template<class Table, satisfies<is_base_table, Table>>
+    template<class Table, satisfies<is_ordinary_table, Table>>
     sync_schema_result storage_t<DBO...>::sync_dbo([[maybe_unused]] const Table& table,
                                                    [[maybe_unused]] sqlite3* db,
                                                    [[maybe_unused]] bool preserve) {
         if constexpr (std::is_same<object_type_t<Table>, sqlite_master>::value) {
             return sync_schema_result::already_in_sync;
         } else {
-            return this->sync_regular_base_table(table, db, preserve);
+            return this->sync_ordinary_table(table, db, preserve);
         }
     }
 
     template<class... DBO>
-    template<class Table, satisfies<is_base_table, Table>>
-    sync_schema_result storage_t<DBO...>::sync_regular_base_table(const Table& table, sqlite3* db, bool preserve) {
+    template<class Table, satisfies<is_ordinary_table, Table>>
+    sync_schema_result storage_t<DBO...>::sync_ordinary_table(const Table& table, sqlite3* db, bool preserve) {
         auto res = sync_schema_result::already_in_sync;
         bool attempt_to_preserve = true;
 
@@ -31050,8 +31390,10 @@ namespace sqlite_orm::internal {
 
 // #include "schema/column_definitions.h"
 
-/** @file Out-of-class definitions of column members, which need the statement serializer's machinery
- *  (`default_value_extractor.h`) that `schema/column.h` stays free of.
+/** @file
+ *  Purpose: define the members of a column whose bodies need the statement serializer.
+ *
+ *  Intention: keeps `schema/column.h` free of the serializer; gathered by `interface_definitions.h`.
  */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
@@ -31060,7 +31402,7 @@ namespace sqlite_orm::internal {
 
 // #include "../functional/mpl/convenience.h"
 
-// #include "../serialization/default_value_extractor.h"
+// #include "../serialization/default_value_serialization.h"
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #include <string>  //  std::string
@@ -31077,7 +31419,11 @@ namespace sqlite_orm::internal {
     auto serialize(const T& t, const Ctx& context);
 
     /**
-     *  Serialize a column's default value.
+     *  Purpose: write a column's default value as SQL text, apart from a statement.
+     *
+     *  Intention: serves `schema/column_definitions.h`: a column's default as the storage compares it with the
+     *  database's when it syncs the schema; declares the serializer's entry point, which `statement_serializer.h`
+     *  defines.
      */
     template<class T>
     std::string serialize_default_value(const default_t<T>& dft) {
@@ -31104,10 +31450,13 @@ namespace sqlite_orm::internal {
     }
 }
 
-// #include "schema/table_definitions.h"
+// #include "schema/ordinary_table_definitions.h"
 
-/** @file Out-of-class definitions of table members, which need the column type printer (`type_printer.h`)
- *  that `schema/table.h` stays free of.
+/** @file
+ *  Purpose: define the members of an ordinary table whose bodies need what `schema/ordinary_table.h` stays free of.
+ *
+ *  Intention: keeps `schema/ordinary_table.h` free of the type printer and of `builtin/dbos/pragma_tables.h`;
+ *  gathered by `interface_definitions.h`.
  */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
@@ -31126,11 +31475,11 @@ namespace sqlite_orm::internal {
 
 // #include "../vocabulary/node_traits.h"
 
-// #include "table.h"
+// #include "ordinary_table.h"
 
 namespace sqlite_orm::internal {
     template<class T, class WithoutRowId, class... Cs>
-    std::vector<table_xinfo> base_table<T, WithoutRowId, Cs...>::get_table_info() const {
+    std::vector<table_xinfo> ordinary_table<T, WithoutRowId, Cs...>::get_table_info() const {
         std::vector<table_xinfo> res;
         res.reserve(col_index_sequence_of<elements_type>::size());
         this->for_each_column([&res](auto& column) {
@@ -31211,6 +31560,15 @@ namespace sqlite_orm::internal {
 // #include "../vocabulary/node_traits.h"
 
 namespace sqlite_orm::internal {
+    /**
+     *  Purpose: flatten an expression tree into the types of its leaves.
+     *
+     *  Intention: a customization point a node specializes, grammar-matching it as `docs/internals/vocabulary-layer.md`
+     *  "How consumers match a node" holds, and `.claude/skills/add-dsl-node/SKILL.md` adds to it; placed by
+     *  `docs/internals/source-layout.md` "Vocabulary and traversal"; `execution/get_prepared_statement.h` finds the
+     *  type of a bound value through it and the value itself through `ast_iterator.h`, so the two keep a node's
+     *  children in the same order.
+     */
     template<class T, class SFINAE = void>
     struct node_tuple {
         using type = std::tuple<T>;
@@ -31587,25 +31945,26 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 }
 #pragma once
 
-/** @file Umbrella header for the built-in SQL functions, one header per family as SQLite documents them.
+/** @file
+ *  Purpose: gather the built-in SQL functions.
  *
- *        In C++20 builds a built-in function is a definition object of `ast/builtin_function.h` (name + overload set),
- *        published in the `sqlite_orm` namespace as a copy - or wrapped by a function template where the public
- *        function takes the return type as a template argument, shares its name with other function templates or
- *        checks its arguments. The C++17 branch keeps the legacy factories over `builtin_function_t`.
- *
- *        A built-in whose name is also that of a C library function in the global namespace - `abs`, `round`,
- *        `time`, `random`, `strftime`, `printf` - is wrapped as well: under `using namespace sqlite_orm;` an object
- *        and a function of the same name are an ambiguous lookup, whereas two functions are an overload set.
+ *  Intention: the umbrella of `functions/`, one header per family as SQLite documents them, placed by
+ *  `docs/internals/source-layout.md`; the single header takes it, through `third_party/amalgamate/sqlite_orm.json`, in
+ *  place of the files behind it.
  */
 
 // #include "functions/aggregate.h"
 
 // #include "functions/core.h"
 
-/** @file The built-in core functions https://www.sqlite.org/lang_corefunc.html, the scalar functions not
- *        grouped elsewhere - except MAX(X,Y,...) and MIN(X,Y,...), which share their definitions with the
- *        aggregate functions of the same name in `aggregate.h`.
+/** @file
+ *  Purpose: define the core SQL functions.
+ *
+ *  Intention: a family of built-in SQL functions, as SQLite documents them at
+ *  https://www.sqlite.org/lang_corefunc.html, placed by `docs/internals/source-layout.md`; its functions are called
+ *  through `ast/builtin_function.h`, gathered by `builtin/functions.h`, and
+ *  `.claude/skills/add-builtin-function/SKILL.md` adds to it. The scalar MAX(X,Y,...) and MIN(X,Y,...) are defined with
+ *  their aggregate forms, in `aggregate.h`.
  */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
@@ -32854,8 +33213,13 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
 // #include "functions/datetime.h"
 
-/** @file The built-in date and time functions https://www.sqlite.org/lang_datefunc.html: DATE(), TIME(),
- *        DATETIME(), JULIANDAY(), STRFTIME(), UNIXEPOCH() and TIMEDIFF().
+/** @file
+ *  Purpose: define the built-in SQL date and time functions.
+ *
+ *  Intention: a family of built-in SQL functions, as SQLite documents them at
+ *  https://www.sqlite.org/lang_datefunc.html, placed by `docs/internals/source-layout.md`; its functions are called
+ *  through `ast/builtin_function.h`, gathered by `builtin/functions.h`, and
+ *  `.claude/skills/add-builtin-function/SKILL.md` adds to it.
  */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
@@ -33053,13 +33417,14 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
 // #include "functions/fts5_auxiliary.h"
 
-/** @file The FTS5 auxiliary functions `highlight()`, `bm25()` and `snippet()`.
+/** @file
+ *  Purpose: define the FTS5 auxiliary functions.
  *
- *  An FTS5 auxiliary function is an ordinary built-in function whose first argument is the FTS5 table's
- *  hidden column named like the table (`fts5::hidden::any`), which is how SQLite refers to the table
- *  in `bm25(posts)`: `posts` is a column reference. The factories accept that column alone as the first
- *  argument, and the general built-in function machinery does the rest - the column serializes like any
- *  other column and names its table for the FROM clause.
+ *  Intention: a family of built-in SQL functions, as SQLite documents them at
+ *  https://www.sqlite.org/fts5.html#auxiliary_functions, placed by `docs/internals/source-layout.md`; its functions are
+ *  called through `ast/builtin_function.h`, gathered by `builtin/functions.h`, and
+ *  `.claude/skills/add-builtin-function/SKILL.md` adds to it. They take their table through the hidden column of
+ *  `dbos/fts5.h`.
  */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
@@ -33079,6 +33444,14 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 // #include "../../vocabulary/node_algorithms.h"
 //  hidden_column_of_vtab, hidden_field_of_vtab
 // #include "../dbos/fts5.h"
+
+/** @file
+ *  Purpose: represent the FTS5 virtual table module.
+ *
+ *  Intention: a database object SQLite or an extension provides, placed by `docs/internals/source-layout.md`; built on
+ *  the nodes of `schema/`, gathered by `builtin/dbos.h`, and `.claude/skills/add-virtual-table/SKILL.md` adds others of
+ *  its kind.
+ */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #ifdef SQLITE_ORM_FTS5_SUPPORTED
@@ -33125,13 +33498,19 @@ namespace sqlite_orm::internal {
 SQLITE_ORM_EXPORT namespace sqlite_orm {
     /** 
      *  Class namespace for hidden `fts5` columns.
+     *
+     *  https://www.sqlite.org/fts5.html
      */
     struct fts5 {
         /** 
          *  Hidden columns of the `fts5` virtual table, which can be referred to using a 'column pointer' or using `hidden_fields_of<>` fields.
          */
         struct hidden {
-            /// Hidden column with the same name as the table itself. It is a blob only meaningful when matching any of the other FTS5 columns.
+            /**
+             *  Hidden column with the same name as the table itself. It is a blob only meaningful when matching any of the other FTS5 columns.
+             *  An FTS5 auxiliary function takes its table through this column: SQLite reads `bm25(posts)` as a
+             *  reference to it, and like any column it names its table for the FROM clause.
+             */
             std::vector<char> any;
             std::optional<int> rank;
 
@@ -33170,6 +33549,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      *  Factory function for a FTS5 virtual table definition.
      *  
      *  The hidden FTS5 columns 'any' [as a placeholder for the column with the same name as the table] and 'rank' are mapped into each table definition.
+     *
+     *  https://www.sqlite.org/fts5.html
      */
     template<class... Cs>
     auto using_fts5(Cs... definition) {
@@ -33187,6 +33568,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      *  The mapped object type is explicitly specified.
      *  
      *  [Deprecation notice] This factory function is deprecated and will be removed in v1.11.
+     *
+     *  https://www.sqlite.org/fts5.html
      */
     template<class T, class... Cs>
     [[deprecated("Specify the explicit object type when calling `make_virtual_table()`.")]]
@@ -33204,6 +33587,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      *  and precede the table options.
      *
      *  Example: `make_virtual_table(using_fts5<Post>(tokenize("porter")))`
+     *
+     *  https://www.sqlite.org/fts5.html
      */
     template<class O, class... Cs>
         requires (internal::col_index_sequence_of<std::tuple<Cs...>>::size() == 0)
@@ -33469,8 +33854,12 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
 // #include "functions/json.h"
 
-/** @file The built-in JSON functions https://www.sqlite.org/json1.html, including the aggregate functions
- *        JSON_GROUP_ARRAY() and JSON_GROUP_OBJECT().
+/** @file
+ *  Purpose: define the built-in SQL JSON functions.
+ *
+ *  Intention: a family of built-in SQL functions, as SQLite documents them at https://www.sqlite.org/json1.html, placed
+ *  by `docs/internals/source-layout.md`; its functions are called through `ast/builtin_function.h`, gathered by
+ *  `builtin/functions.h`, and `.claude/skills/add-builtin-function/SKILL.md` adds to it.
  */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
@@ -33622,7 +34011,7 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
         return {std::tuple<X, Y>{std::forward<X>(x), std::forward<Y>(y)}};
     }
 
-    template<class R, class X, class... Args>
+    template<class R = std::string, class X, class... Args>
     constexpr internal::builtin_function_t<R, internal::json_extract_string, X, Args...> json_extract(X x,
                                                                                                       Args... args) {
         return {std::tuple<X, Args...>{std::forward<X>(x), std::forward<Args>(args)...}};
@@ -33718,7 +34107,7 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
         return {std::tuple<X>{std::forward<X>(x)}};
     }
 #endif
-    template<class R, class X>
+    template<class R = std::string, class X>
     constexpr internal::builtin_function_t<R, internal::json_quote_string, X> json_quote(X x) {
         return {std::tuple<X>{std::forward<X>(x)}};
     }
@@ -33811,7 +34200,7 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
         return internal::json_array_length.template operator()<R>(std::move(args)...);
     }
 
-    template<class R, class... Args>
+    template<class R = std::string, class... Args>
     constexpr auto json_extract(Args... args) {
         return internal::json_extract.template operator()<R>(std::move(args)...);
     }
@@ -33879,7 +34268,7 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      */
     inline constexpr orm_builtin_function auto json_pretty = internal::json_pretty;
 #endif
-    template<class R, class X>
+    template<class R = std::string, class X>
     constexpr auto json_quote(X x) {
         return internal::json_quote.template operator()<R>(std::move(x));
     }
@@ -33893,8 +34282,13 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
 // #include "functions/math.h"
 
-/** @file The built-in mathematical functions https://www.sqlite.org/lang_mathfunc.html,
- *        available as of SQLite 3.35.0 [see `SQLITE_ORM_MATH_FUNCTIONS_SUPPORTED` in sqlite3/sqlite3_config.h].
+/** @file
+ *  Purpose: define the built-in mathematical SQL functions.
+ *
+ *  Intention: a family of built-in SQL functions, as SQLite documents them at
+ *  https://www.sqlite.org/lang_mathfunc.html, placed by `docs/internals/source-layout.md`; its functions are called
+ *  through `ast/builtin_function.h`, gathered by `builtin/functions.h`, and
+ *  `.claude/skills/add-builtin-function/SKILL.md` adds to it.
  */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
@@ -35078,16 +35472,13 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
 // #include "functions/window.h"
 
-/** @file The built-in window functions: ROW_NUMBER(), RANK(), DENSE_RANK(), PERCENT_RANK(), CUME_DIST(),
- *        NTILE(N), LAG(expr), LEAD(expr), FIRST_VALUE(expr), LAST_VALUE(expr) and NTH_VALUE(expr, N).
+/** @file
+ *  Purpose: define the built-in SQL window functions.
  *
- *        They are built-in functions of the window kind, applied by an OVER clause: in C++20 builds definition
- *        objects of `ast/builtin_function.h` (`"ROW_NUMBER"_builtin.window<int()>()`), in C++17 builds legacy
- *        factories over `builtin_window_function_t`. Either way their call nodes are built-in function calls,
- *        classified by `is_builtin_function_call` like those of the scalar and aggregate functions.
- *
- *        Like the headers of the scalar and aggregate functions, this header holds definitions, not nodes, hence it
- *        lives outside `ast/`.
+ *  Intention: a family of built-in SQL functions, as SQLite documents them at
+ *  https://www.sqlite.org/windowfunctions.html#builtins, placed by `docs/internals/source-layout.md`; its functions are
+ *  called through `ast/builtin_function.h`, gathered by `builtin/functions.h`, and
+ *  `.claude/skills/add-builtin-function/SKILL.md` adds to it.
  */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
@@ -35408,15 +35799,20 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
 #pragma once
 
-/** @file Umbrella header for the database objects SQLite provides itself:
- *        its schema table (`sqlite_master`/`sqlite_schema`), the eponymous virtual tables (`dbstat`,
- *        `generate_series`, `pragma_table_info`/`pragma_table_xinfo`), the bundle `make_builtin_tables()`
- *        and the virtual table modules (FTS5, R*Tree).
+/** @file
+ *  Purpose: gather the database objects SQLite provides, with their deprecated spellings.
+ *
+ *  Intention: the umbrella of `dbos/`, placed by `docs/internals/source-layout.md`; the single header takes it, through
+ *  `third_party/amalgamate/sqlite_orm.json`, in place of the files behind it.
  */
 
 // #include "dbos/builtin_tables.h"
 
-/** @file The tuple of the database objects SQLite provides itself, `make_builtin_tables()`.
+/** @file
+ *  Purpose: bundle the tables SQLite provides itself.
+ *
+ *  Intention: placed by `docs/internals/source-layout.md`; gathers the tables of `sqlite_schema.h`, `dbstat.h` and
+ *  `pragma_tables.h` for `make_storage()`, and is gathered by `builtin/dbos.h`.
  */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
@@ -35424,6 +35820,14 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 #endif
 
 // #include "dbstat.h"
+
+/** @file
+ *  Purpose: represent the DBSTAT virtual table.
+ *
+ *  Intention: a database object SQLite or an extension provides, placed by `docs/internals/source-layout.md`; built on
+ *  the nodes of `schema/`, gathered by `builtin/dbos.h`, and `.claude/skills/add-virtual-table/SKILL.md` adds others of
+ *  its kind.
+ */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #ifdef SQLITE_ORM_DBSTAT_SUPPORTED
@@ -35461,6 +35865,8 @@ namespace sqlite_orm::internal {
 SQLITE_ORM_EXPORT namespace sqlite_orm {
     /** 
      *  Data structure for the `dbstat` eponymous virtual table.
+     *
+     *  https://www.sqlite.org/dbstat.html
      */
     struct dbstat {
         std::string name;
@@ -35502,6 +35908,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      *  
      *  Though the DBSTAT virtual table is an eponymous table SQLite allows to create a virtual table instance with a different name.
      *  This is mostly useful with binding input arguments (so-called table values), e.g. a different schema than "main" or whether to query aggregated results.
+     *
+     *  https://www.sqlite.org/dbstat.html
      */
     template<class... Value>
     auto using_dbstat(Value... tableValues) {
@@ -35546,6 +35954,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
     /**
      *  Factory function for the DBSTAT default eponymous virtual table.
+     *
+     *  https://www.sqlite.org/dbstat.html
      */
     inline auto make_dbstat_table() {
         return make_virtual_table<dbstat>(internal::dbstat_module_tag::name(), using_dbstat());
@@ -35586,19 +35996,11 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
 // #include "dbos/fts5_deprecations.h"
 
-/** @file The deprecated FTS5 spellings: `order_by(rank())` for the hidden FTS5 rank column, and `is_equal<Table>(x)`
- *        for the comparison of a whole FTS5 table with an expression.
+/** @file
+ *  Purpose: keep apart the deprecated FTS5 spellings that overload a general factory of the DSL.
  *
- *        `rank()` is the RANK() window function, and it happened to be the spelling of the hidden FTS5 rank
- *        column as well, by the bare `rank` it used to serialize to. That dual meaning gets a header of its own,
- *        which pulls in what it needs rather than having the FTS5 module, the window functions or ORDER BY
- *        depend on it.
- *
- *        `is_equal<Table>(x)` compares the table itself, which is not a binary condition: its left side is a type
- *        only. Unlike the rank spelling, it is not guarded by FTS5 support, as its classification trait is read by
- *        the serializer, the AST iterator and the node tuple in every build.
- *
- *        Goes as a whole in v1.11.
+ *  Intention: gathered by `builtin/dbos.h`; keeps `fts5.h` free of what they need, `ast/order_by.h`,
+ *  `functions/window.h` and the statement serializer, and each factory says when it goes.
  */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
@@ -35648,6 +36050,9 @@ namespace sqlite_orm::internal {
 SQLITE_ORM_EXPORT namespace sqlite_orm {
     /**
      *  [Deprecation notice] This expression factory function is deprecated and will be removed in v1.11.
+     *
+     *  It compares the table itself, whose left side is a type only, so it builds no binary condition. It stays
+     *  outside the FTS5 guard: the serializer, the AST iterator and the node tuple read its trait in every build.
      */
     template<class O, class R, std::enable_if_t<!internal::is_recordset_alias_v<O>, bool> = true>
     [[deprecated("Use the usual `is_equal` function to compare the hidden FTS5 'any' field or a field of your FTS "
@@ -35679,6 +36084,9 @@ namespace sqlite_orm::internal {
 SQLITE_ORM_EXPORT namespace sqlite_orm {
     /**
      *  [Deprecation notice] This expression factory function is deprecated and will be removed in v1.11.
+     *
+     *  `rank()` is the RANK() window function; it spelled the hidden FTS5 rank column too, through the bare `rank`
+     *  it serialized to.
      */
     [[deprecated("Use the hidden FTS5 rank column instead")]]
     inline internal::order_by_t<internal::fts5_rank_column_t> order_by(decltype(rank()) /*rank*/) {
@@ -35688,6 +36096,14 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 #endif
 
 // #include "dbos/generate_series.h"
+
+/** @file
+ *  Purpose: represent the generate_series table-valued function.
+ *
+ *  Intention: a database object SQLite or an extension provides, placed by `docs/internals/source-layout.md`; built on
+ *  the nodes of `schema/`, gathered by `builtin/dbos.h`, and `.claude/skills/add-virtual-table/SKILL.md` adds others of
+ *  its kind.
+ */
 
 // #include "../../functional/gsl.h"
 
@@ -35710,6 +36126,8 @@ namespace sqlite_orm::internal {
 SQLITE_ORM_EXPORT namespace sqlite_orm {
     /** 
      *  Data structure for the `generate_series` eponymous virtual table.
+     *
+     *  https://www.sqlite.org/series.html
      */
     struct generate_series {
         int value = 0;
@@ -35755,6 +36173,8 @@ namespace sqlite_orm::internal {
 SQLITE_ORM_EXPORT namespace sqlite_orm {
     /**
      *  Factory function for the `generate_series` default eponymous virtual table.
+     *
+     *  https://www.sqlite.org/series.html
      */
     inline auto make_generate_series_table() {
         return make_virtual_table<generate_series>(internal::generate_series_module_tag::name(),
@@ -35766,6 +36186,14 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 // #include "dbos/pragma_tables.h"
 
 // #include "dbos/rtree.h"
+
+/** @file
+ *  Purpose: represent the R*Tree virtual table module.
+ *
+ *  Intention: a database object SQLite or an extension provides, placed by `docs/internals/source-layout.md`; built on
+ *  the nodes of `schema/`, gathered by `builtin/dbos.h`, and `.claude/skills/add-virtual-table/SKILL.md` adds others of
+ *  its kind.
+ */
 
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #ifdef SQLITE_ORM_RTREE_SUPPORTED
@@ -35836,6 +36264,8 @@ namespace sqlite_orm::internal {
 SQLITE_ORM_EXPORT namespace sqlite_orm {
     /**
      *  Factory function for a RTREE virtual table definition.
+     *
+     *  https://www.sqlite.org/rtree.html
      */
     template<class... Cs>
     internal::virtual_table_definition<internal::rtree_module_tag, Cs...> using_rtree(Cs... definition) {
@@ -35851,6 +36281,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      *  The columns are reflected from the non-static data members of O and their annotations.
      *
      *  Example: `make_virtual_table(using_rtree<DemoIndex>())`
+     *
+     *  https://www.sqlite.org/rtree.html
      */
     template<class O>
     auto using_rtree() {
@@ -35864,6 +36296,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
     /**
      *  Factory function for a RTREE_I32 virtual table definition.
+     *
+     *  https://www.sqlite.org/rtree.html#integer_valued_r_trees
      */
     template<class... Cs>
     internal::virtual_table_definition<internal::rtree_i32_module_tag, Cs...> using_rtree_i32(Cs... definition) {
@@ -35879,6 +36313,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      *  The columns are reflected from the non-static data members of O and their annotations.
      *
      *  Example: `make_virtual_table(using_rtree_i32<DemoIndex>())`
+     *
+     *  https://www.sqlite.org/rtree.html#integer_valued_r_trees
      */
     template<class O>
     auto using_rtree_i32() {
@@ -35908,12 +36344,10 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 #include <coroutine>  //  std::coroutine_handle
 #include <cstddef>  //  std::size_t
 #include <deque>  //  std::deque
-#include <functional>  //  std::function
-#include <memory>  //  std::unique_ptr, std::make_unique, std::shared_ptr
-#include <stdexcept>  //  std::logic_error, std::runtime_error
+#include <memory>  //  std::unique_ptr, std::shared_ptr
+#include <stdexcept>  //  std::runtime_error
 #include <string>  //  std::string
 #include <string_view>  //  std::string_view
-#include <tuple>  //  std::tuple, std::make_tuple, std::apply
 #include <type_traits>  //  std::invoke_result_t, std::is_void_v, std::is_same_v, std::decay_t
 #include <utility>  //  std::forward, std::move
 #include <vector>  //  std::vector
@@ -35930,7 +36364,7 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 #include <coroutine>  //  std::coroutine_handle, std::suspend_always, std::noop_coroutine
 #include <exception>  //  std::current_exception
 #include <stdexcept>  //  std::logic_error
-#include <utility>  //  std::exchange, std::forward
+#include <utility>  //  std::exchange, std::forward, std::move
 #endif
 #endif
 #endif
@@ -36090,7 +36524,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      *  Intention: realizes a lazy C++20 coroutine type that any coroutine can `co_await`; returned by the operations of
      *  `async_storage` and `async_cursor`, awaited by `async_io_context` and `async_when_all()`.
      *
-     *  Starts when awaited; the awaiting coroutine is resumed with the value or the exception.
+     *  Starts when awaited; the awaiting coroutine is resumed with the value or the exception. A task hands its
+     *  result over once: awaited again it is empty, as a moved-from one.
      */
     template<class T>
     class async_task {
@@ -36133,7 +36568,9 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
         T await_resume() {
             internal::require_task(this->handle);
-            return this->handle.promise().box.take();
+            internal::result_box<T> box = std::move(this->handle.promise().box);
+            this->reset();
+            return box.take();
         }
 
       private:
@@ -36222,7 +36659,7 @@ namespace sqlite_orm::internal {
 #include <algorithm>  //  std::find_if
 #include <cassert>  //  assert
 #include <cstddef>  //  std::size_t
-#include <cstdint>  //  std::int32_t, std::int64_t, std::uint64_t
+#include <cstdint>  //  std::int32_t, std::int64_t
 #include <deque>  //  std::deque
 #include <functional>  //  std::function
 #include <iterator>  //  std::next
@@ -36374,7 +36811,10 @@ namespace sqlite_orm::internal {
             if (memory == MAP_FAILED) {
                 throw std::runtime_error("sqlite_orm async: mmap of a fiber stack failed");
             }
-            ::mprotect(memory, pageSize, PROT_NONE);
+            if (::mprotect(memory, pageSize, PROT_NONE) != 0) {
+                ::munmap(memory, totalSize);
+                throw std::runtime_error("sqlite_orm async: mprotect of a fiber stack's guard page failed");
+            }
             this->stack = memory;
             this->restart(std::move(function_));
         }
@@ -36581,90 +37021,86 @@ namespace sqlite_orm::internal {
          *  EPERM: blocked by seccomp or the io_uring_disabled sysctl).
          */
         explicit io_uring_engine(unsigned entries) {
-            io_uring_params params{};
-            const int ringDescriptor = static_cast<int>(::syscall(__NR_io_uring_setup, entries, &params));
-            if (ringDescriptor < 0) {
-                io_uring_engine::fail("io_uring_setup");
-            }
-            this->ringDescriptor = ringDescriptor;
+            //  a constructor that throws runs no destructor
+            try {
+                io_uring_params params{};
+                const int ringDescriptor = static_cast<int>(::syscall(__NR_io_uring_setup, entries, &params));
+                if (ringDescriptor < 0) {
+                    io_uring_engine::fail("io_uring_setup");
+                }
+                this->ringDescriptor = ringDescriptor;
 
-            this->submissionRingSize = params.sq_off.array + params.sq_entries * sizeof(std::uint32_t);
-            this->completionRingSize = params.cq_off.cqes + params.cq_entries * sizeof(io_uring_cqe);
-            const bool singleMapping = (params.features & IORING_FEAT_SINGLE_MMAP) != 0;
-            if (singleMapping) {
-                this->submissionRingSize = this->completionRingSize =
-                    std::max(this->submissionRingSize, this->completionRingSize);
-            }
-            this->submissionRing = ::mmap(nullptr,
-                                          this->submissionRingSize,
-                                          PROT_READ | PROT_WRITE,
-                                          MAP_SHARED | MAP_POPULATE,
-                                          ringDescriptor,
-                                          IORING_OFF_SQ_RING);
-            if (this->submissionRing == MAP_FAILED) {
-                io_uring_engine::fail("mmap of the submission ring");
-            }
-            if (singleMapping) {
-                this->completionRing = this->submissionRing;
-            } else {
-                this->completionRing = ::mmap(nullptr,
-                                              this->completionRingSize,
+                this->submissionRingSize = params.sq_off.array + params.sq_entries * sizeof(std::uint32_t);
+                this->completionRingSize = params.cq_off.cqes + params.cq_entries * sizeof(io_uring_cqe);
+                const bool singleMapping = (params.features & IORING_FEAT_SINGLE_MMAP) != 0;
+                if (singleMapping) {
+                    this->submissionRingSize = this->completionRingSize =
+                        std::max(this->submissionRingSize, this->completionRingSize);
+                }
+                this->submissionRing = ::mmap(nullptr,
+                                              this->submissionRingSize,
                                               PROT_READ | PROT_WRITE,
                                               MAP_SHARED | MAP_POPULATE,
                                               ringDescriptor,
-                                              IORING_OFF_CQ_RING);
-                if (this->completionRing == MAP_FAILED) {
-                    io_uring_engine::fail("mmap of the completion ring");
+                                              IORING_OFF_SQ_RING);
+                if (this->submissionRing == MAP_FAILED) {
+                    io_uring_engine::fail("mmap of the submission ring");
                 }
-            }
-            this->entriesSize = params.sq_entries * sizeof(io_uring_sqe);
-            this->entries = static_cast<io_uring_sqe*>(::mmap(nullptr,
-                                                              this->entriesSize,
-                                                              PROT_READ | PROT_WRITE,
-                                                              MAP_SHARED | MAP_POPULATE,
-                                                              ringDescriptor,
-                                                              IORING_OFF_SQES));
-            if (this->entries == MAP_FAILED) {
-                io_uring_engine::fail("mmap of the submission entries");
-            }
+                if (singleMapping) {
+                    this->completionRing = this->submissionRing;
+                } else {
+                    this->completionRing = ::mmap(nullptr,
+                                                  this->completionRingSize,
+                                                  PROT_READ | PROT_WRITE,
+                                                  MAP_SHARED | MAP_POPULATE,
+                                                  ringDescriptor,
+                                                  IORING_OFF_CQ_RING);
+                    if (this->completionRing == MAP_FAILED) {
+                        io_uring_engine::fail("mmap of the completion ring");
+                    }
+                }
+                this->entriesSize = params.sq_entries * sizeof(io_uring_sqe);
+                this->entries = static_cast<io_uring_sqe*>(::mmap(nullptr,
+                                                                  this->entriesSize,
+                                                                  PROT_READ | PROT_WRITE,
+                                                                  MAP_SHARED | MAP_POPULATE,
+                                                                  ringDescriptor,
+                                                                  IORING_OFF_SQES));
+                if (this->entries == MAP_FAILED) {
+                    io_uring_engine::fail("mmap of the submission entries");
+                }
 
-            auto* submissionBase = static_cast<char*>(this->submissionRing);
-            this->submissionHead = reinterpret_cast<std::atomic<std::uint32_t>*>(submissionBase + params.sq_off.head);
-            this->submissionTail = reinterpret_cast<std::atomic<std::uint32_t>*>(submissionBase + params.sq_off.tail);
-            this->submissionMask = *reinterpret_cast<std::uint32_t*>(submissionBase + params.sq_off.ring_mask);
-            this->submissionEntries = *reinterpret_cast<std::uint32_t*>(submissionBase + params.sq_off.ring_entries);
-            this->submissionArray = reinterpret_cast<std::uint32_t*>(submissionBase + params.sq_off.array);
+                auto* submissionBase = static_cast<char*>(this->submissionRing);
+                this->submissionHead =
+                    reinterpret_cast<std::atomic<std::uint32_t>*>(submissionBase + params.sq_off.head);
+                this->submissionTail =
+                    reinterpret_cast<std::atomic<std::uint32_t>*>(submissionBase + params.sq_off.tail);
+                this->submissionMask = *reinterpret_cast<std::uint32_t*>(submissionBase + params.sq_off.ring_mask);
+                this->submissionEntries =
+                    *reinterpret_cast<std::uint32_t*>(submissionBase + params.sq_off.ring_entries);
+                this->submissionArray = reinterpret_cast<std::uint32_t*>(submissionBase + params.sq_off.array);
 
-            auto* completionBase = static_cast<char*>(this->completionRing);
-            this->completionHead = reinterpret_cast<std::atomic<std::uint32_t>*>(completionBase + params.cq_off.head);
-            this->completionTail = reinterpret_cast<std::atomic<std::uint32_t>*>(completionBase + params.cq_off.tail);
-            this->completionMask = *reinterpret_cast<std::uint32_t*>(completionBase + params.cq_off.ring_mask);
-            this->completionEntries = reinterpret_cast<io_uring_cqe*>(completionBase + params.cq_off.cqes);
+                auto* completionBase = static_cast<char*>(this->completionRing);
+                this->completionHead =
+                    reinterpret_cast<std::atomic<std::uint32_t>*>(completionBase + params.cq_off.head);
+                this->completionTail =
+                    reinterpret_cast<std::atomic<std::uint32_t>*>(completionBase + params.cq_off.tail);
+                this->completionMask = *reinterpret_cast<std::uint32_t*>(completionBase + params.cq_off.ring_mask);
+                this->completionEntries = reinterpret_cast<io_uring_cqe*>(completionBase + params.cq_off.cqes);
 
-            this->wakeDescriptor = ::eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
-            if (this->wakeDescriptor < 0) {
-                io_uring_engine::fail("eventfd");
+                this->wakeDescriptor = ::eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+                if (this->wakeDescriptor < 0) {
+                    io_uring_engine::fail("eventfd");
+                }
+                this->localTail = this->submissionTail->load(std::memory_order_relaxed);
+            } catch (...) {
+                this->release();
+                throw;
             }
-            this->localTail = this->submissionTail->load(std::memory_order_relaxed);
         }
 
         ~io_uring_engine() {
-            if (this->entries && this->entries != MAP_FAILED) {
-                ::munmap(this->entries, this->entriesSize);
-            }
-            if (this->completionRing && this->completionRing != this->submissionRing &&
-                this->completionRing != MAP_FAILED) {
-                ::munmap(this->completionRing, this->completionRingSize);
-            }
-            if (this->submissionRing && this->submissionRing != MAP_FAILED) {
-                ::munmap(this->submissionRing, this->submissionRingSize);
-            }
-            if (this->ringDescriptor >= 0) {
-                ::close(this->ringDescriptor);
-            }
-            if (this->wakeDescriptor >= 0) {
-                ::close(this->wakeDescriptor);
-            }
+            this->release();
         }
 
         io_uring_engine(const io_uring_engine&) = delete;
@@ -36787,6 +37223,25 @@ namespace sqlite_orm::internal {
         }
 
       private:
+        void release() noexcept {
+            if (this->entries && this->entries != MAP_FAILED) {
+                ::munmap(this->entries, this->entriesSize);
+            }
+            if (this->completionRing && this->completionRing != this->submissionRing &&
+                this->completionRing != MAP_FAILED) {
+                ::munmap(this->completionRing, this->completionRingSize);
+            }
+            if (this->submissionRing && this->submissionRing != MAP_FAILED) {
+                ::munmap(this->submissionRing, this->submissionRingSize);
+            }
+            if (this->ringDescriptor >= 0) {
+                ::close(this->ringDescriptor);
+            }
+            if (this->wakeDescriptor >= 0) {
+                ::close(this->wakeDescriptor);
+            }
+        }
+
         [[noreturn]] static void fail(const char* what) {
             const int error = errno;
             throw std::runtime_error(std::string("sqlite_orm async: io_uring: ") + what + ": " + std::strerror(error));
@@ -36903,14 +37358,6 @@ namespace sqlite_orm::internal {
         }
 
         /**
-         *  Run until every fiber has finished.
-         */
-        void run() {
-            while (this->run_one()) {
-            }
-        }
-
-        /**
          *  Keep a wake operation armed so that run_one() blocks while idle and post()
          *  from another thread interrupts it.
          */
@@ -37000,11 +37447,6 @@ namespace sqlite_orm::internal {
         void set_external_ready(std::function<bool()> predicate) {
             this->externalReady = std::move(predicate);
         }
-
-        /**
-         *  VFS calls made on this scheduler's thread outside a fiber, which therefore did their I/O synchronously.
-         */
-        std::uint64_t synchronousFallbacks = 0;
 
       private:
         static scheduler*& current_slot() noexcept {
@@ -37154,6 +37596,12 @@ namespace sqlite_orm::internal {
 #endif
 
 #ifdef SQLITE_ORM_WITH_ASYNC
+namespace sqlite_orm::internal {
+
+    template<class Storage>
+    class async_storage;
+}
+
 SQLITE_ORM_EXPORT namespace sqlite_orm {
 
     /**
@@ -37206,10 +37654,6 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
         async_io_context(const async_io_context&) = delete;
         async_io_context& operator=(const async_io_context&) = delete;
 
-        internal::scheduler& scheduler() noexcept {
-            return this->scheduler_;
-        }
-
         /**
          *  The async_io_context whose run()/poll()/run_forever() is executing on this
          *  thread, or nullptr.
@@ -37232,22 +37676,6 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
          */
         void post(std::function<void()> function) {
             this->scheduler_.post(std::move(function));
-        }
-
-        /**
-         *  Thread-safe: resume a coroutine on this context's thread.
-         */
-        void resume_here(std::coroutine_handle<> handle) {
-            this->scheduler_.post([this, handle] {
-                this->ready.push_back(handle);
-            });
-        }
-
-        /**
-         *  Same-thread: resume `handle` on the next turn (never inline).
-         */
-        void schedule(std::coroutine_handle<> handle) {
-            this->ready.push_back(handle);
         }
 
         /**
@@ -37392,6 +37820,22 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
             }
         };
 
+        /**
+         *  Thread-safe: resume a coroutine on this context's thread.
+         */
+        void resume_here(std::coroutine_handle<> handle) {
+            this->scheduler_.post([this, handle] {
+                this->ready.push_back(handle);
+            });
+        }
+
+        /**
+         *  Same-thread: resume `handle` on the next turn (never inline).
+         */
+        void schedule(std::coroutine_handle<> handle) {
+            this->ready.push_back(handle);
+        }
+
         bool has_runnable() const noexcept {
             return !this->ready.empty() || !this->pendingRoots.empty() || this->scheduler_.has_runnable();
         }
@@ -37440,6 +37884,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
         bool polling = false;
 
         friend class async_io_pool;
+        template<class Storage>
+        friend class internal::async_storage;
     };
 }
 #endif
@@ -37572,11 +38018,11 @@ namespace sqlite_orm::internal {
         }
 
         /**
-         *  The next row, or `std::nullopt` after the last one.
+         *  The next row, or `std::nullopt` after the last one; a closed or moved-from cursor has no rows.
          */
         async_task<std::optional<value_type>> next() {
             return this->storage->run([position = this->position](typename AsyncStorage::storage_type& storage) {
-                return position->advance(storage);
+                return position ? position->advance(storage) : std::nullopt;
             });
         }
 
@@ -37613,6 +38059,7 @@ namespace sqlite_orm::internal {
 
 #ifdef SQLITE_ORM_WITH_ASYNC
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
+#include <array>  //  std::array
 #include <atomic>  //  std::atomic, std::memory_order_relaxed
 #include <cerrno>  //  EINTR, ENOSPC
 #include <cstddef>  //  std::size_t
@@ -37638,17 +38085,31 @@ namespace sqlite_orm::internal {
     inline constexpr std::string_view async_vfs_name = "sqlite_orm_async";
 
     /**
-     *  Counters of the asynchronous VFS, read by the tests.
+     *  Counters of the asynchronous VFS, read by the tests: the calls it served through the scheduler, and those
+     *  it handed to the wrapped VFS, which blocks the thread.
      */
-    struct async_vfs_statistics {
-        sqlite3_int64 asyncReads = 0;
-        sqlite3_int64 asyncWrites = 0;
-        sqlite3_int64 asyncSyncs = 0;
-        sqlite3_int64 asyncSleeps = 0;
-        sqlite3_int64 syncReads = 0;
-        sqlite3_int64 syncWrites = 0;
-        sqlite3_int64 syncSyncs = 0;
+    template<class Counter>
+    struct async_vfs_counters {
+        Counter asyncReads{0};
+        Counter asyncWrites{0};
+        Counter asyncSyncs{0};
+        Counter asyncSleeps{0};
+        Counter syncReads{0};
+        Counter syncWrites{0};
+        Counter syncSyncs{0};
+
+        std::array<Counter*, 7> all() noexcept {
+            return {&this->asyncReads,
+                    &this->asyncWrites,
+                    &this->asyncSyncs,
+                    &this->asyncSleeps,
+                    &this->syncReads,
+                    &this->syncWrites,
+                    &this->syncSyncs};
+        }
     };
+
+    using async_vfs_statistics = async_vfs_counters<sqlite3_int64>;
 }
 
 /**
@@ -37666,21 +38127,7 @@ namespace sqlite_orm::internal::async_vfs {
     /**
      *  Process-wide, incremented from every thread that runs an async_io_context, hence atomic.
      */
-    struct atomic_statistics {
-        std::atomic<sqlite3_int64> asyncReads{0};
-        std::atomic<sqlite3_int64> asyncWrites{0};
-        std::atomic<sqlite3_int64> asyncSyncs{0};
-        std::atomic<sqlite3_int64> asyncSleeps{0};
-        std::atomic<sqlite3_int64> syncReads{0};
-        std::atomic<sqlite3_int64> syncWrites{0};
-        std::atomic<sqlite3_int64> syncSyncs{0};
-    };
-
-    inline atomic_statistics statistics{};
-
-    inline void count(std::atomic<sqlite3_int64>& counter) noexcept {
-        counter.fetch_add(1, std::memory_order_relaxed);
-    }
+    inline async_vfs_counters<std::atomic<sqlite3_int64>> statistics{};
 
     /**
      *  SQLite allocates this struct as raw memory (szOsFile bytes), so it holds
@@ -37695,9 +38142,23 @@ namespace sqlite_orm::internal::async_vfs {
         bool directorySyncPending = false;
     };
 
-    inline bool in_fiber(scheduler*& currentScheduler) {
-        currentScheduler = scheduler::current();
-        return currentScheduler && fiber::current();
+    /**
+     *  The scheduler of the fiber this call is made on, or nullptr outside a fiber.
+     */
+    inline scheduler* fiber_scheduler() noexcept {
+        return fiber::current() ? scheduler::current() : nullptr;
+    }
+
+    /**
+     *  The scheduler to do the I/O of `file` with, or nullptr where the wrapped file has to do it synchronously:
+     *  outside a fiber, or the file has no descriptor. Counts the call either way.
+     */
+    inline scheduler* io_scheduler(const async_file& file,
+                                   std::atomic<sqlite3_int64>& asyncCalls,
+                                   std::atomic<sqlite3_int64>& syncCalls) noexcept {
+        scheduler* currentScheduler = file.descriptor >= 0 ? fiber_scheduler() : nullptr;
+        (currentScheduler ? asyncCalls : syncCalls).fetch_add(1, std::memory_order_relaxed);
+        return currentScheduler;
     }
 
     struct vfs_data {
@@ -37800,15 +38261,10 @@ namespace sqlite_orm::internal::async_vfs {
 
     inline int file_read(sqlite3_file* file, void* buffer, int length, sqlite3_int64 offset) {
         auto* asyncFile = reinterpret_cast<async_file*>(file);
-        scheduler* currentScheduler = nullptr;
-        if (!in_fiber(currentScheduler) || asyncFile->descriptor < 0) {
-            count(statistics.syncReads);
-            if (currentScheduler) {
-                ++currentScheduler->synchronousFallbacks;
-            }
+        scheduler* currentScheduler = io_scheduler(*asyncFile, statistics.asyncReads, statistics.syncReads);
+        if (!currentScheduler) {
             return asyncFile->wrapped->pMethods->xRead(asyncFile->wrapped, buffer, length, offset);
         }
-        count(statistics.asyncReads);
         auto* output = static_cast<char*>(buffer);
         int got = 0;
         while (got < length) {
@@ -37836,15 +38292,10 @@ namespace sqlite_orm::internal::async_vfs {
 
     inline int file_write(sqlite3_file* file, const void* buffer, int length, sqlite3_int64 offset) {
         auto* asyncFile = reinterpret_cast<async_file*>(file);
-        scheduler* currentScheduler = nullptr;
-        if (!in_fiber(currentScheduler) || asyncFile->descriptor < 0) {
-            count(statistics.syncWrites);
-            if (currentScheduler) {
-                ++currentScheduler->synchronousFallbacks;
-            }
+        scheduler* currentScheduler = io_scheduler(*asyncFile, statistics.asyncWrites, statistics.syncWrites);
+        if (!currentScheduler) {
             return asyncFile->wrapped->pMethods->xWrite(asyncFile->wrapped, buffer, length, offset);
         }
-        count(statistics.asyncWrites);
         auto* input = static_cast<const char*>(buffer);
         int done = 0;
         while (done < length) {
@@ -37873,15 +38324,10 @@ namespace sqlite_orm::internal::async_vfs {
 
     inline int file_sync(sqlite3_file* file, int flags) {
         auto* asyncFile = reinterpret_cast<async_file*>(file);
-        scheduler* currentScheduler = nullptr;
-        if (!in_fiber(currentScheduler) || asyncFile->descriptor < 0) {
-            count(statistics.syncSyncs);
-            if (currentScheduler) {
-                ++currentScheduler->synchronousFallbacks;
-            }
+        scheduler* currentScheduler = io_scheduler(*asyncFile, statistics.asyncSyncs, statistics.syncSyncs);
+        if (!currentScheduler) {
             return asyncFile->wrapped->pMethods->xSync(asyncFile->wrapped, flags);
         }
-        count(statistics.asyncSyncs);
         const bool dataOnly = (flags & SQLITE_SYNC_DATAONLY) != 0;
         if (currentScheduler->fsync(asyncFile->descriptor, dataOnly) < 0) {
             return SQLITE_IOERR_FSYNC;
@@ -38058,9 +38504,8 @@ namespace sqlite_orm::internal::async_vfs {
     }
 
     inline int vfs_sleep(sqlite3_vfs* vfs, int microseconds) {
-        scheduler* currentScheduler = nullptr;
-        if (in_fiber(currentScheduler)) {
-            count(statistics.asyncSleeps);
+        if (scheduler* currentScheduler = fiber_scheduler()) {
+            statistics.asyncSleeps.fetch_add(1, std::memory_order_relaxed);
             currentScheduler->sleep_microseconds(microseconds);
             return microseconds;
         }
@@ -38123,27 +38568,17 @@ namespace sqlite_orm::internal::async_vfs {
 namespace sqlite_orm::internal {
 
     inline async_vfs_statistics get_async_vfs_statistics() {
-        const async_vfs::atomic_statistics& counters = async_vfs::statistics;
         async_vfs_statistics snapshot;
-        snapshot.asyncReads = counters.asyncReads.load(std::memory_order_relaxed);
-        snapshot.asyncWrites = counters.asyncWrites.load(std::memory_order_relaxed);
-        snapshot.asyncSyncs = counters.asyncSyncs.load(std::memory_order_relaxed);
-        snapshot.asyncSleeps = counters.asyncSleeps.load(std::memory_order_relaxed);
-        snapshot.syncReads = counters.syncReads.load(std::memory_order_relaxed);
-        snapshot.syncWrites = counters.syncWrites.load(std::memory_order_relaxed);
-        snapshot.syncSyncs = counters.syncSyncs.load(std::memory_order_relaxed);
+        const auto counters = async_vfs::statistics.all();
+        const auto values = snapshot.all();
+        for (std::size_t index = 0; index < counters.size(); ++index) {
+            *values[index] = counters[index]->load(std::memory_order_relaxed);
+        }
         return snapshot;
     }
 
     inline void reset_async_vfs_statistics() {
-        async_vfs::atomic_statistics& counters = async_vfs::statistics;
-        for (std::atomic<sqlite3_int64>* counter: {&counters.asyncReads,
-                                                   &counters.asyncWrites,
-                                                   &counters.asyncSyncs,
-                                                   &counters.asyncSleeps,
-                                                   &counters.syncReads,
-                                                   &counters.syncWrites,
-                                                   &counters.syncSyncs}) {
+        for (std::atomic<sqlite3_int64>* counter: async_vfs::statistics.all()) {
             counter->store(0, std::memory_order_relaxed);
         }
     }
@@ -38155,19 +38590,13 @@ namespace sqlite_orm::internal {
 
     /**
      *  Packs `args` into a callable `function(storage)` that invokes
-     *  `call(storage, args...)` with the arguments as rvalues. A tuple rather than a pack init-capture: see
-     *  `SQLITE_ORM_INTERNAL_BROKEN_COROUTINE_TEMPORARIES`.
+     *  `call(storage, args...)` with the arguments as rvalues.
      */
     template<class Call, class... Args>
     auto bind_arguments(Call call, Args&&... args) {
-        return
-            [call = std::move(call), arguments = std::make_tuple(std::forward<Args>(args)...)](auto& storage) mutable {
-                return std::apply(
-                    [&call, &storage](auto&... unpacked) {
-                        return call(storage, std::move(unpacked)...);
-                    },
-                    arguments);
-            };
+        return [call = std::move(call), ... arguments = std::forward<Args>(args)](auto& storage) mutable {
+            return call(storage, std::move(arguments)...);
+        };
     }
 
     /**
@@ -38234,10 +38663,22 @@ namespace sqlite_orm::internal {
          *  mirrored below (pragmas, limits, user-defined functions).
          */
         template<class F>
-        auto run(F function) {
-            //  The callable is moved to the heap before entering the coroutine: see
-            //  `SQLITE_ORM_INTERNAL_BROKEN_COROUTINE_TEMPORARIES`.
-            return this->run_on_fiber(std::make_unique<F>(std::move(function)));
+        auto run(F function) -> async_task<std::invoke_result_t<F&, Storage&>> {
+            using result_type = std::invoke_result_t<F&, Storage&>;
+            co_await this->acquire();
+            release_guard guard{this};
+            Storage& storage = this->storage;
+            if constexpr (std::is_void_v<result_type>) {
+                co_await this->context->async([&storage, &function] {
+                    storage.open_forever();  //  no-op after the first call
+                    function(storage);
+                });
+            } else {
+                co_return co_await this->context->async([&storage, &function] {
+                    storage.open_forever();
+                    return function(storage);
+                });
+            }
         }
 
         //  ---- transactions ----
@@ -38821,29 +39262,6 @@ namespace sqlite_orm::internal {
             return {*this, std::move(makeView)};
         }
 
-        template<class F>
-        auto run_on_fiber(std::unique_ptr<F> function) -> async_task<std::invoke_result_t<F&, Storage&>> {
-            using result_type = std::invoke_result_t<F&, Storage&>;
-            if (!function) {
-                throw std::logic_error("sqlite_orm async: no function to run");
-            }
-            co_await this->acquire();
-            release_guard guard{this};
-            Storage& storage = this->storage;
-            F& callable = *function;
-            if constexpr (std::is_void_v<result_type>) {
-                co_await this->context->async([&storage, &callable] {
-                    storage.open_forever();  //  no-op after the first call
-                    callable(storage);
-                });
-            } else {
-                co_return co_await this->context->async([&storage, &callable] {
-                    storage.open_forever();
-                    return callable(storage);
-                });
-            }
-        }
-
         struct acquire_awaitable {
             async_storage* self = nullptr;
             internal::storage_turnstile::waiter waiter;
@@ -38951,7 +39369,7 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 #include <atomic>  //  std::atomic
 #include <coroutine>  //  std::coroutine_handle
 #include <cstddef>  //  std::size_t
-#include <exception>  //  std::current_exception, std::terminate
+#include <exception>  //  std::current_exception
 #include <future>  //  std::promise, std::future
 #include <memory>  //  std::unique_ptr, std::shared_ptr, std::make_shared
 #include <stdexcept>  //  std::logic_error
@@ -39007,12 +39425,9 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
             return this->workers.size();
         }
 
-        async_io_context& worker(std::size_t index) noexcept {
-            return *this->workers[index];
-        }
-
         /**
-         *  Stops every worker and joins its thread; the destructor calls it.
+         *  Stops every worker and joins its thread; the destructor calls it. Work handed to the pool afterwards is
+         *  refused with std::logic_error.
          */
         void shutdown() {
             if (this->threads.empty()) {
@@ -39030,7 +39445,7 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
         /**
          *  Awaitable from a coroutine running on any async_io_context (pool worker or an
          *  external one): run `function` on a fiber of some worker, resume the
-         *  awaiting coroutine on its own async_io_context.
+         *  awaiting coroutine on its own async_io_context. Awaited anywhere else, it throws std::logic_error.
          */
         template<class F>
         auto async(F function) {
@@ -39047,7 +39462,8 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
                 void await_suspend(std::coroutine_handle<> handle) {
                     async_io_context* origin = async_io_context::current();
                     if (!origin) {
-                        std::terminate();  //  must be awaited from an async_io_context
+                        throw std::logic_error(
+                            "sqlite_orm async: async_io_pool::async() awaited outside an async_io_context");
                     }
                     async_io_context* worker = this->pool->pick();
                     worker->post([this, handle, origin, worker] {
@@ -39100,6 +39516,9 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 
       private:
         async_io_context* pick() {
+            if (this->threads.empty()) {
+                throw std::logic_error("sqlite_orm async: the async_io_pool has no running worker");
+            }
             const std::size_t index = this->next.fetch_add(1, std::memory_order_relaxed) % this->workers.size();
             return this->workers[index].get();
         }
@@ -39233,7 +39652,7 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
 #pragma once
 
 /** @file
- *  Purpose: restore the compiler warnings and the `min`/`max` macros `prologue.h` suspended.
+ *  Purpose: restore the compiler warnings and macros `prologue.h` suspended.
  *
  *  Intention: paired with `prologue.h`; both variants of <sqlite_orm/sqlite_orm.h> place it last.
  */

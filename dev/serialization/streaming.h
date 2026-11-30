@@ -1,5 +1,12 @@
 #pragma once
 
+/** @file
+ *  Purpose: stream pieces of SQL text into the statement being written.
+ *
+ *  Intention: placed by `docs/internals/source-layout.md`; used by the statement serializer and by `execution/`, whose
+ *  storage and PRAGMAs write some statements directly.
+ */
+
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
 #include <array>
 #include <functional>  //  std::invoke
@@ -18,6 +25,7 @@
 #include "../functional/tuple_helper/tuple_iteration.h"
 #include "../functional/type_traits.h"
 #include "../error_code.h"
+#include "../schema/algorithms/table_lookup.h"  //  pick_table
 #include "../schema/column_identifier.h"
 #include "../vocabulary/node_fwd.h"  // column_constraints, order_by_t
 #include "../vocabulary/node_traits.h"

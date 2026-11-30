@@ -1,5 +1,6 @@
 #include <catch2/catch_all.hpp>
 #include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 
 using namespace sqlite_orm;
 
@@ -7,8 +8,10 @@ using namespace sqlite_orm;
 TEST_CASE("statement_serializer rtree") {
     struct DemoIndex {
         int64 id;
-        float minX, maxX;
-        float minY, maxY;
+        float minX;
+        float maxX;
+        float minY;
+        float maxY;
 
         std::string objname;
         std::string objtype;

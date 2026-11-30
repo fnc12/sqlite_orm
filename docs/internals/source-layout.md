@@ -8,9 +8,10 @@ which takes precedence where both apply.
 ## Schema and DSL
 
 - `dev/schema/` - The definitions of database objects: tables, columns, views, virtual tables,
-  indexes, triggers (`table.h`, `column.h`, `virtual_table.h`, ...); one header per constraint
-  in `constraints/`; algorithms across the whole schema in `algorithms/` (`sync_order.h`,
-  `table_lookup.h`).
+  indexes, triggers (`ordinary_table.h`, `column.h`, `virtual_table.h`, ...); one header per constraint
+  in `constraints/`, and beside them one header per virtual table module for that module's options
+  (`fts5_options.h`), which move into a folder of their own once a second module's options arrive;
+  algorithms across the whole schema in `algorithms/` (`sync_order.h`, `table_lookup.h`).
 - `dev/ast/` - The nodes of queries, DML and other statements and their clauses and
   expressions (`select_t`, `where`, `binary_condition.h`, `join.h`, ...), including the call
   nodes of functions (`builtin_function.h`, `app_function.h` for application-defined ones);
@@ -35,10 +36,11 @@ which takes precedence where both apply.
 
 ## From expressions to SQL and values
 
-- `dev/serialization/` - The statement serializer, its context, and the helpers only it uses:
-  quoting (`quoting.h`), streaming utilities, and the collectors walking an expression for what
-  serialization needs (`table_name_collector.h`). The customization points it calls are not
-  its own; they are type mapping and marshaling.
+- `dev/serialization/` - Writing SQL text: the statement serializer, its context, quoting
+  (`quoting.h`), the streaming of SQL text (`streaming.h`), and the collectors walking an
+  expression for what serialization needs (`table_name_collector.h`). The storage and the nodes
+  that serialize their own entries use them too. The customization points it calls belong to
+  type mapping and marshaling.
 - `dev/type_mapping/` - The type-level mapping of C++ types onto SQLite's, as public
   customization points: the declared SQLite type (`type_printer.h`), nullability
   (`type_is_nullable.h`, `is_std_ptr.h`). Converting values is not type mapping but marshaling.
@@ -83,7 +85,7 @@ which takes precedence where both apply.
   `<sqlite_orm/sqlite_orm_config.h>` for consumers of the named module, the macros sqlite_orm's
   own code is spelled with in `internal_macros.h`, and the `prologue.h`/`epilogue.h` pair around
   the library. `toolchain/` holds the detection of the C++ language, standard library, compiler
-  and platform sqlite_orm is built with, the check of its prerequisites, and in
+  and platform sqlite_orm is used with, the check of its prerequisites, and in
   `compiler_quirks.h` the internal tier: the workarounds for compiler defects, published with the
   rest only because the public tiers rest on them.
 - `dev/functional/` - General-purpose C++ utilities with no SQL or DSL meaning: the prelude
