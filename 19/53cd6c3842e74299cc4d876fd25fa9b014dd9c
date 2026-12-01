@@ -1,0 +1,12 @@
+# Scene
+trueqbit with Claude (Opus 5.5), 2026-12-01: fnc12 merged #1524 into dev,
+trueqbit deleted feature/async-storage in the browser and GitHub retargeted
+#1635 to dev. fnc12 approved #1635 at e36187b3; his agent asked for a merge
+of dev, which also carries #1629 (movable storage).
+
+# Decided
+- No conflicts. The 42 macro names this branch retired occur nowhere in the
+  merged tree, #1629's lines included.
+- scripts/pre-commit.sh exit 0, the amalgamation unchanged by it. Not
+  compiled; CI's run is the verdict.
+- The body's "Based on #1524" goes, #1524 being in dev.
