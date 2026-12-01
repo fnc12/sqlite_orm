@@ -1,0 +1,8 @@
+# Scene
+trueqbit with Claude (Opus 5.5), 2026-12-01: the cascade of dev's #1524
+and #1629 through #1635 (1953cd6c).
+
+# Decided
+- No conflicts; this branch retires no macro name. scripts/pre-commit.sh
+  exit 0, the amalgamation unchanged by it. Not compiled; CI's run is the
+  verdict.
