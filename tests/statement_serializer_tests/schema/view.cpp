@@ -3,7 +3,7 @@
 #include <sqlite_orm/sqlite_orm_config.h>
 
 #ifdef SQLITE_ORM_WITH_VIEW
-#ifdef SQLITE_ORM_REFLECTION_SUPPORTED
+#ifdef SQLITE_ORM_CPP_REFLECTION_SUPPORTED
 using namespace sqlite_orm;
 using internal::serialize;
 

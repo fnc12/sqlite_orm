@@ -14,7 +14,7 @@
 
 SQLITE_ORM_EXPORT namespace sqlite_orm {
 
-#ifdef SQLITE_ORM_UNIX
+#ifdef SQLITE_ORM_PLATFORM_UNIX
     /**
      *  https://www.sqlite.org/vfs.html#standard_unix_vfses
      */
@@ -27,7 +27,7 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
      *  https://www.sqlite.org/vfs.html#standard_unix_vfses
      */
     inline constexpr std::string_view unix_dotfile_vfs_name = "unix-dotfile";
-#ifdef SQLITE_ORM_APPLE
+#ifdef SQLITE_ORM_PLATFORM_APPLE
     inline constexpr std::string_view unix_afp_vfs_name = "unix-afp";
 #endif
     /**
@@ -36,7 +36,7 @@ SQLITE_ORM_EXPORT namespace sqlite_orm {
     inline constexpr std::string_view default_vfs_name = unix_vfs_name;
 #endif
 
-#ifdef SQLITE_ORM_WIN
+#ifdef SQLITE_ORM_PLATFORM_WIN
     /**
      *  https://www.sqlite.org/vfs.html#standard_windows_vfses
      */
