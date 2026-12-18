@@ -1143,7 +1143,7 @@ namespace sqlite_orm::internal {
             }
 
             const serializer_context<db_objects_type> context{this->db_objects};
-            auto storageSql = serialize(trigger, context);
+            auto storageSql = internal::serialize(trigger, context);
 
             if (dbTriggerSql == storageSql) {
                 return sync_schema_result::already_in_sync;
@@ -1159,7 +1159,7 @@ namespace sqlite_orm::internal {
             }
 
             const serializer_context<db_objects_type> context{this->db_objects};
-            auto storageSql = serialize(index, context);
+            auto storageSql = internal::serialize(index, context);
 
             if (dbIndexSql == storageSql) {
                 return sync_schema_result::already_in_sync;
@@ -1179,7 +1179,7 @@ namespace sqlite_orm::internal {
 
             using context_t = serializer_context<std::remove_cvref_t<decltype(exprDBOs)>>;
             const context_t context{exprDBOs};
-            auto storageSql = serialize(queryView, context);
+            auto storageSql = internal::serialize(queryView, context);
 
             if (dbViewSql == storageSql) {
                 return sync_schema_result::already_in_sync;
@@ -1307,7 +1307,7 @@ namespace sqlite_orm::internal {
 
             const auto res = sync_schema_result::already_in_sync;
             const serializer_context<db_objects_type> context{this->db_objects};
-            const auto sql = serialize(virtualTable, context);
+            const auto sql = internal::serialize(virtualTable, context);
             this->executor.perform_void_exec(db, sql.c_str());
             return res;
         }
@@ -1320,7 +1320,7 @@ namespace sqlite_orm::internal {
                     this->drop_dbo_internal(db, "INDEX", index.name, true);
                 }
                 const serializer_context<db_objects_type> context{this->db_objects};
-                const auto sql = serialize(index, context);
+                const auto sql = internal::serialize(index, context);
                 this->executor.perform_void_exec(db, sql.c_str());
             }
             return res;
@@ -1334,7 +1334,7 @@ namespace sqlite_orm::internal {
                     this->drop_dbo_internal(db, "TRIGGER", trigger.name, true);
                 }
                 const serializer_context<db_objects_type> context{this->db_objects};
-                const auto sql = serialize(trigger, context);
+                const auto sql = internal::serialize(trigger, context);
                 this->executor.perform_void_exec(db, sql.c_str());
             }
             return res;
@@ -1353,7 +1353,7 @@ namespace sqlite_orm::internal {
 
                 using context_t = serializer_context<polyfill::remove_cvref_t<decltype(exprDBOs)>>;
                 const context_t context{exprDBOs};
-                const auto sql = serialize(queryView, context);
+                const auto sql = internal::serialize(queryView, context);
                 this->executor.perform_void_exec(db, sql.c_str());
             }
             return res;
@@ -1374,8 +1374,8 @@ namespace sqlite_orm::internal {
             std::string sql;
             {
                 std::ostringstream ss;
-                ss << "ALTER TABLE " << streaming_identifier(tableName) << " ADD COLUMN " << serialize(column, context)
-                   << std::flush;
+                ss << "ALTER TABLE " << streaming_identifier(tableName) << " ADD COLUMN "
+                   << internal::serialize(column, context) << std::flush;
                 sql = ss.str();
             }
             this->executor.perform_void_exec(db, sql.c_str());
@@ -1408,7 +1408,7 @@ namespace sqlite_orm::internal {
             context.replace_bindable_with_question = parametrized;
             // just like prepare_impl()
             context.omit_table_name = false;
-            return serialize(expression, context);
+            return internal::serialize(expression, context);
         }
 
         template<typename S>
@@ -1425,7 +1425,7 @@ namespace sqlite_orm::internal {
             context.omit_table_name = false;
             context.replace_bindable_with_question = true;
 
-            const std::string sql = serialize(statement, context);
+            const std::string sql = internal::serialize(statement, context);
             auto conRef = this->get_connection();
             sqlite3_stmt* stmt = prepare_stmt(conRef.get(), sql);
             return prepared_statement_t<S>{std::forward<S>(statement), stmt, std::move(conRef)};
