@@ -76,6 +76,25 @@ TEST_CASE("serialize") {
                                std::system_error,
                                ErrorCodeExceptionMatcher(sqlite_errc(SQLITE_ERROR)));
     }
+    SECTION("temp schema not used yet") {
+        auto storage = make_users_storage(":memory:");
+        REQUIRE(storage.serialize("temp").empty());
+    }
+    SECTION("database file locked by another connection") {
+        const std::string path = "serialize_busy.sqlite";
+        std::remove(path.c_str());
+        auto writer = make_users_storage(path);
+        writer.sync_schema();
+        writer.begin_exclusive_transaction();
+        writer.replace_range(users.begin(), users.end());
+
+        auto storage = make_users_storage(path);
+        REQUIRE_THROWS_MATCHES(storage.serialize(),
+                               std::system_error,
+                               ErrorCodeExceptionMatcher(sqlite_errc(SQLITE_BUSY)));
+        writer.rollback();
+        std::remove(path.c_str());
+    }
 }
 
 TEST_CASE("deserialize") {

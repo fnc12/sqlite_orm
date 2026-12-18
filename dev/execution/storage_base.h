@@ -1082,20 +1082,29 @@ namespace sqlite_orm::internal {
          *  empty for a database without pages.
          *  The bytes are a `std::vector<char>`, which is how sqlite_orm maps a BLOB.
          *
-         *  Throws `std::system_error` for an unknown schema.
+         *  Throws `std::system_error` with `SQLITE_ERROR` for an unknown schema, and with the error SQLite reports
+         *  when it cannot read the database (e.g. `SQLITE_BUSY` while another connection holds a lock on it).
          */
         std::vector<char> serialize(const std::string& schemaName = "main") {
             auto connection = this->get_connection();
-            //  stays negative for an unknown schema
+            sqlite3* db = connection.get();
+            //  NULL for an unknown schema, and also for `temp` until it is used
+            if (!sqlite3_db_filename(db, schemaName.c_str())) {
+                if (sqlite3_stricmp(schemaName.c_str(), "temp") == 0) {
+                    return {};
+                }
+                throw std::system_error{sqlite_errc(SQLITE_ERROR), "unknown database " + schemaName};
+            }
+            //  stays negative if SQLite fails before reading the page count
             sqlite3_int64 size = -1;
             const std::unique_ptr<unsigned char, sqlite3_memory_deleter> data{
-                sqlite3_serialize(connection.get(), schemaName.c_str(), &size, 0)};
+                sqlite3_serialize(db, schemaName.c_str(), &size, 0)};
             if (!data) {
-                if (size < 0) {
-                    throw std::system_error{sqlite_errc(SQLITE_ERROR), "unknown database " + schemaName};
-                }
                 if (size == 0) {
                     return {};
+                }
+                if (sqlite3_errcode(db) != SQLITE_OK) {
+                    throw_translated_sqlite_error(db);
                 }
                 throw_translated_sqlite_error(SQLITE_NOMEM);
             }

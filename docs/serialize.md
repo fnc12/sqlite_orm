@@ -39,7 +39,10 @@ directly. SQLite's memory is copied and freed inside; no raw pointer leaves the 
   only).
 - A database without pages gives empty bytes. Whether a fresh empty database has pages depends on the SQLite version:
   3.37 serializes it as no bytes, 3.51 as one empty page. Both deserialize into an empty database.
-- An unknown schema throws `std::system_error` with `SQLITE_ERROR`.
+- An unknown schema throws `std::system_error` with `SQLITE_ERROR`. `temp` that has not been used yet gives empty
+  bytes.
+- Any other failure throws `std::system_error` with the code SQLite reports, e.g. `SQLITE_BUSY` while another
+  connection holds an exclusive lock on the database file: retry later or set `busy_timeout()`.
 
 ### `deserialize(bytes, schemaName = "main")` and `deserialize_readonly(bytes, schemaName = "main")`
 
