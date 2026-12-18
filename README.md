@@ -54,6 +54,7 @@ Documentation is found in [docs](docs/home.md).
 * **The only dependency** - libsqlite3
 * **C++ standard code style**
 * **In memory database support** - provide `:memory:` or empty filename
+* **Serialization** - a database as bytes in memory and back
 * **COLLATE support**
 * **Limits setting/getting support**
 * **User defined functions support**
@@ -742,6 +743,19 @@ try{
 # In memory database
 
 To manage in memory database just provide `:memory:` or `""` instead as filename to `make_storage`.
+
+# Serialization
+
+`storage.serialize()` returns the database as the bytes of an SQLite database file (`std::vector<char>`), and
+`storage.deserialize(bytes)` makes a database of a copy of such bytes ([docs](docs/serialize.md),
+[example](examples/serialize.cpp)):
+
+```c++
+std::vector<char> bytes = storage.serialize();
+
+auto copy = make_storage("", make_table("users", ...));
+copy.deserialize(bytes);  //  or deserialize_readonly(bytes)
+```
 
 # Comparison with other C++ libs
 

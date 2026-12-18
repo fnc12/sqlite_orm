@@ -2,6 +2,7 @@
 
 * [Thread Safety](thread-safety.md)
 * [Asynchronous storage](async.md) — a storage awaited from C++20 coroutines, with its file I/O on io_uring (Linux).
+* [Serialization](serialize.md) — a database as bytes in memory, and a storage from bytes.
 
 ## Changing the library itself
 
