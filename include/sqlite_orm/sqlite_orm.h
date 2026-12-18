@@ -39368,6 +39368,24 @@ namespace sqlite_orm::internal {
             });
         }
 
+        async_task<std::vector<char>> serialize(std::string schemaName = "main") {
+            return this->run([schemaName = std::move(schemaName)](Storage& storage) {
+                return storage.serialize(schemaName);
+            });
+        }
+
+        async_task<void> deserialize(std::vector<char> bytes, std::string schemaName = "main") {
+            return this->run([bytes = std::move(bytes), schemaName = std::move(schemaName)](Storage& storage) {
+                storage.deserialize(bytes, schemaName);
+            });
+        }
+
+        async_task<void> deserialize_readonly(std::vector<char> bytes, std::string schemaName = "main") {
+            return this->run([bytes = std::move(bytes), schemaName = std::move(schemaName)](Storage& storage) {
+                storage.deserialize_readonly(bytes, schemaName);
+            });
+        }
+
         //  ---- no I/O: available directly ----
 
         const std::string& filename() const {

@@ -481,6 +481,22 @@ TEST_CASE("async storage: schema and connection information") {
             const auto value = co_await storage.count<User>();
             REQUIRE(value == 1);
         }
+#ifdef SQLITE_ORM_DESERIALIZE_SUPPORTED
+        {
+            const std::vector<char> bytes = co_await storage.serialize();
+            co_await storage.remove_all<User>();
+            co_await storage.deserialize(bytes);
+            const auto value = co_await storage.count<User>();
+            REQUIRE(value == 1);
+        }
+        {
+            const std::vector<char> bytes = co_await storage.serialize("main");
+            co_await storage.deserialize_readonly(bytes, "main");
+            const auto value = co_await storage.count<User>();
+            REQUIRE(value == 1);
+            co_await storage.deserialize(bytes);
+        }
+#endif
 
         co_await storage.drop_table("users");
         {
