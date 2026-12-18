@@ -28745,6 +28745,7 @@ namespace sqlite_orm::internal {
          *  The storage keeps its connection open from now on, as with `open_forever()`, since the database lives in
          *  that connection only: a database file `schemaName` was opened from is left untouched.
          *  The tables are the ones in `bytes`; `sync_schema()` brings them to the storage's schema as usual.
+         *  Bytes of a database in WAL mode are loaded in rollback journal mode, the one an in-memory database supports.
          *
          *  Throws `std::system_error` for an unknown schema, for `temp`, and for bytes that do not start with the
          *  header of an SQLite database file (`SQLITE_NOTADB`), leaving the database as it was.
@@ -28977,6 +28978,11 @@ namespace sqlite_orm::internal {
                     throw_translated_sqlite_error(SQLITE_NOMEM);
                 }
                 std::copy(bytes.begin(), bytes.end(), data);
+                //  the file format version numbers of a WAL database, which an in-memory database cannot open
+                if (size > 19 && (data[18] == 2 || data[19] == 2)) {
+                    data[18] = 1;
+                    data[19] = 1;
+                }
             }
             //  SQLite frees `data` also on failure
             const int rc = sqlite3_deserialize(connection.get(),

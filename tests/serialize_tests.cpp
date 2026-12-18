@@ -127,6 +127,37 @@ TEST_CASE("deserialize") {
         REQUIRE_THAT(storage.get_all<User>(), Equals(std::vector<User>{{1, "File"}}));
         std::remove(path.c_str());
     }
+    SECTION("database in WAL mode") {
+        const std::string path = "deserialize_wal.sqlite";
+        std::remove(path.c_str());
+        std::vector<char> walBytes;
+        {
+            auto storage = make_users_storage(path);
+            storage.open_forever();
+            storage.pragma.journal_mode(journal_mode::WAL);
+            storage.sync_schema();
+            storage.replace_range(users.begin(), users.end());
+            walBytes = storage.serialize();
+        }
+        REQUIRE(walBytes.at(18) == 2);
+        REQUIRE(walBytes.at(19) == 2);
+
+        auto storage = make_users_storage(":memory:");
+        storage.deserialize(walBytes);
+        REQUIRE_THAT(storage.get_all<User>(), Equals(users));
+        storage.insert(User{0, "Cid"});
+        REQUIRE(storage.count<User>() == 3);
+        const std::vector<char> bytesAfter = storage.serialize();
+        REQUIRE(bytesAfter.at(18) == 1);
+        REQUIRE(bytesAfter.at(19) == 1);
+
+        auto readonlyStorage = make_users_storage(":memory:");
+        readonlyStorage.deserialize_readonly(walBytes);
+        REQUIRE_THAT(readonlyStorage.get_all<User>(), Equals(users));
+        std::remove(path.c_str());
+        std::remove((path + "-wal").c_str());
+        std::remove((path + "-shm").c_str());
+    }
     SECTION("empty database") {
         auto empty = make_users_storage(":memory:");
         const std::vector<char> emptyBytes = empty.serialize();

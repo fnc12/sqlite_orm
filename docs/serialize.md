@@ -53,6 +53,10 @@ passes `SQLITE_DESERIALIZE_RESIZEABLE`: the database grows with writes like any 
   end of the call.
 - A database file the schema was opened from is left untouched; the storage works with the copy in memory.
   To write the copy to a file, use `backup_to()`.
+- Bytes of a database in WAL mode (`PRAGMA journal_mode = WAL`; bytes 18 and 19 of the header are 2) load in
+  rollback journal mode: an in-memory database has no WAL, and SQLite cannot open such bytes as they are
+  (`SQLITE_CANTOPEN`). `deserialize()` changes the two bytes to 1 in its copy; `serialize()` returns the bytes as
+  they are.
 - The tables are the ones in the bytes, whatever the storage declares. `sync_schema()` brings them to the storage's
   schema as usual; on bytes from a storage with the same schema it reports `already_in_sync` for every table.
 - The usual way to get a storage from bytes is an in-memory storage:
