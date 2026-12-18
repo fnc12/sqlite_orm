@@ -80,3 +80,12 @@
 #if SQLITE_VERSION_NUMBER >= 3026000 && defined(SQLITE_ENABLE_NORMALIZE)
 #define SQLITE_ORM_NORMALIZE_SUPPORTED
 #endif
+
+/*
+ *  `sqlite3_serialize()` and `sqlite3_deserialize()` exist as of SQLite 3.23.0, compiled in on request with
+ *  `SQLITE_ENABLE_DESERIALIZE` until 3.36.0 and by default since, unless SQLite was built with `SQLITE_OMIT_DESERIALIZE`.
+ */
+#if !defined(SQLITE_OMIT_DESERIALIZE) &&                                                                               \
+    (SQLITE_VERSION_NUMBER >= 3036000 || (SQLITE_VERSION_NUMBER >= 3023000 && defined(SQLITE_ENABLE_DESERIALIZE)))
+#define SQLITE_ORM_DESERIALIZE_SUPPORTED
+#endif

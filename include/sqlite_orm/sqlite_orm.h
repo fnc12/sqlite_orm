@@ -190,6 +190,15 @@ __pragma(push_macro("max"))
 #define SQLITE_ORM_NORMALIZE_SUPPORTED
 #endif
 
+/*
+ *  `sqlite3_serialize()` and `sqlite3_deserialize()` exist as of SQLite 3.23.0, compiled in on request with
+ *  `SQLITE_ENABLE_DESERIALIZE` until 3.36.0 and by default since, unless SQLite was built with `SQLITE_OMIT_DESERIALIZE`.
+ */
+#if !defined(SQLITE_OMIT_DESERIALIZE) &&                                                                               \
+    (SQLITE_VERSION_NUMBER >= 3036000 || (SQLITE_VERSION_NUMBER >= 3023000 && defined(SQLITE_ENABLE_DESERIALIZE)))
+#define SQLITE_ORM_DESERIALIZE_SUPPORTED
+#endif
+
 // #include "toolchain/language_features.h"
 
 /** @file
@@ -26309,7 +26318,7 @@ namespace sqlite_orm::internal {
 
 #include <sqlite3.h>
 #ifndef SQLITE_ORM_IMPORT_STD_MODULE
-#include <algorithm>  //  std::find_if, std::ranges::find
+#include <algorithm>  //  std::find_if, std::ranges::find, std::copy
 #include <cstdlib>  // atoi
 #include <functional>  //  std::function, std::bind, std::bind_front
 #include <list>  //  std::list
@@ -26536,6 +26545,8 @@ namespace sqlite_orm::internal {
 // #include "../serialization/quoting.h"
 
 // #include "../serialization/streaming.h"
+
+// #include "../sqlite3/sqlite3_deleters.h"
 
 // #include "../sqlite3/sqlite3_errors.h"
 
@@ -28702,6 +28713,80 @@ namespace sqlite_orm::internal {
             return {this->get_connection(), "main", other.get_connection(), "main", {}};
         }
 
+#ifdef SQLITE_ORM_DESERIALIZE_SUPPORTED
+        /**
+         *  Returns the database `schemaName` as the bytes of an SQLite database file [`sqlite3_serialize()`],
+         *  empty for a database without pages.
+         *  The bytes are a `std::vector<char>`, which is how sqlite_orm maps a BLOB.
+         *
+         *  Throws `std::system_error` for an unknown schema.
+         */
+        std::vector<char> serialize(const std::string& schemaName = "main") {
+            auto connection = this->get_connection();
+            //  stays negative for an unknown schema
+            sqlite3_int64 size = -1;
+            const std::unique_ptr<unsigned char, sqlite3_memory_deleter> data{
+                sqlite3_serialize(connection.get(), schemaName.c_str(), &size, 0)};
+            if (!data) {
+                if (size < 0) {
+                    throw std::system_error{sqlite_errc(SQLITE_ERROR), "unknown database " + schemaName};
+                }
+                if (size == 0) {
+                    return {};
+                }
+                throw_translated_sqlite_error(SQLITE_NOMEM);
+            }
+            return std::vector<char>(data.get(), data.get() + size);
+        }
+
+        /**
+         *  Replaces the database `schemaName` with a copy of `bytes`, the bytes of an SQLite database file
+         *  [`sqlite3_deserialize()`]; the copy is owned by the connection and grows with writes.
+         *  The storage keeps its connection open from now on, as with `open_forever()`, since the database lives in
+         *  that connection only: a database file `schemaName` was opened from is left untouched.
+         *  The tables are the ones in `bytes`; `sync_schema()` brings them to the storage's schema as usual.
+         *
+         *  Throws `std::system_error` for an unknown schema, for `temp`, and for bytes that do not start with the
+         *  header of an SQLite database file (`SQLITE_NOTADB`), leaving the database as it was.
+         *
+         *  Attention: You must ensure to call this method only in a single-threaded context.
+         */
+        void deserialize(const std::vector<char>& bytes, const std::string& schemaName = "main") {
+            this->deserialize_impl(bytes, schemaName, SQLITE_DESERIALIZE_RESIZEABLE);
+        }
+
+        /**
+         *  Same as `deserialize()`, except that the database is read-only: writing to it fails with `SQLITE_READONLY`.
+         *
+         *  Attention: You must ensure to call this method only in a single-threaded context.
+         */
+        void deserialize_readonly(const std::vector<char>& bytes, const std::string& schemaName = "main") {
+            this->deserialize_impl(bytes, schemaName, SQLITE_DESERIALIZE_READONLY);
+        }
+#else
+        template<class... Unsupported>
+        std::vector<char> serialize(const std::string& = "main", Unsupported...) {
+            static_assert(polyfill::always_false_v<Unsupported...>,
+                          "serialize() requires sqlite3_serialize(): SQLite 3.36.0 or newer built without "
+                          "SQLITE_OMIT_DESERIALIZE, or SQLite 3.23.0 or newer built with SQLITE_ENABLE_DESERIALIZE");
+            return {};
+        }
+
+        template<class... Unsupported>
+        void deserialize(const std::vector<char>&, const std::string& = "main", Unsupported...) {
+            static_assert(polyfill::always_false_v<Unsupported...>,
+                          "deserialize() requires sqlite3_deserialize(): SQLite 3.36.0 or newer built without "
+                          "SQLITE_OMIT_DESERIALIZE, or SQLite 3.23.0 or newer built with SQLITE_ENABLE_DESERIALIZE");
+        }
+
+        template<class... Unsupported>
+        void deserialize_readonly(const std::vector<char>&, const std::string& = "main", Unsupported...) {
+            static_assert(polyfill::always_false_v<Unsupported...>,
+                          "deserialize_readonly() requires sqlite3_deserialize(): SQLite 3.36.0 or newer built without "
+                          "SQLITE_OMIT_DESERIALIZE, or SQLite 3.23.0 or newer built with SQLITE_ENABLE_DESERIALIZE");
+        }
+#endif
+
         const std::string& filename() const {
             return this->connection->dbArgs.filename;
         }
@@ -28875,6 +28960,36 @@ namespace sqlite_orm::internal {
         static void did_open_db(void* self, sqlite3* db) {
             static_cast<storage_base*>(self)->on_open_internal(db);
         }
+
+#ifdef SQLITE_ORM_DESERIALIZE_SUPPORTED
+        void deserialize_impl(const std::vector<char>& bytes, const std::string& schemaName, unsigned int flags) {
+            constexpr std::string_view header{"SQLite format 3\0", 16};
+            if (!bytes.empty() && std::string_view{bytes.data(), bytes.size()}.substr(0, header.size()) != header) {
+                throw_translated_sqlite_error(SQLITE_NOTADB);
+            }
+            this->open_forever();
+            const connection_ref connection = this->get_connection();
+            const auto size = sqlite3_int64(bytes.size());
+            unsigned char* data = nullptr;
+            if (size) {
+                data = static_cast<unsigned char*>(sqlite3_malloc64(sqlite3_uint64(size)));
+                if (!data) {
+                    throw_translated_sqlite_error(SQLITE_NOMEM);
+                }
+                std::copy(bytes.begin(), bytes.end(), data);
+            }
+            //  SQLite frees `data` also on failure
+            const int rc = sqlite3_deserialize(connection.get(),
+                                               schemaName.c_str(),
+                                               data,
+                                               size,
+                                               size,
+                                               SQLITE_DESERIALIZE_FREEONCLOSE | flags);
+            if (rc != SQLITE_OK) {
+                throw std::system_error{sqlite_errc(rc), "cannot deserialize into database " + schemaName};
+            }
+        }
+#endif
 
         void on_open_internal(sqlite3* db) {
 #if SQLITE_VERSION_NUMBER >= 3006019
