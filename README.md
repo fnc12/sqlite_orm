@@ -119,6 +119,34 @@ More details about making storage can be found in [tutorial](https://github.com/
 
 If your datamodel classes have private or protected members to map to sqlite then you can make a storage with setter and getter functions. More info in the [example](https://github.com/fnc12/sqlite_orm/blob/master/examples/private_class_members.cpp).
 
+## Mapping through C++26 reflection (experimental)
+
+With a compiler that implements C++26 reflection (GCC 16 with `-freflection`), the columns need no explicit definition: `make_table<T>()` derives them from the struct's members. A column takes its member's name; the table takes the name the `_orm_name` annotation gives, or else the type's name. Column constraints are annotations on the members; table constraints, such as a composite primary key or a foreign key, are passed to `make_table<T>(...)`.
+
+```c++
+using namespace sqlite_orm;
+
+struct[[= "user_types"_orm_name]] UserType {
+    [[= primary_key().autoincrement()]] int64 id;
+    [[= collate_nocase()]] std::string name;
+};
+
+struct[[= "users"_orm_name]] User {
+    [[= primary_key().autoincrement()]] int64 id;
+    [[= collate_nocase()]] std::string first_name;
+    std::string last_name;
+    [[= default_value(0)]] int64 birth_date;
+    std::optional<std::string> image_url;
+    int64 type_id;
+};
+
+auto storage = make_storage("db.sqlite",
+                            make_table<UserType>(),
+                            make_table<User>(foreign_key(&User::type_id).references(&UserType::id)));
+```
+
+The same reflection maps the result of a `select` to a struct as an SQL view, with `make_view<T>(select(...))`: see the [example](examples/view.cpp).
+
 # CRUD
 
 Let's create and insert new `User` into our database. First we need to create a `User` object with any id and call `insert` function. It will return id of just created user or throw exception if something goes wrong.
