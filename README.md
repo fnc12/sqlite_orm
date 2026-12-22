@@ -30,43 +30,44 @@ Documentation is found in [docs](docs/home.md).
 
 # Advantages
 
-* **No raw string queries**
+**Why sqlite_orm**
+* **No raw string queries** - SQL is written in C++, and the compiler checks it
 * **Intuitive syntax**
-* **Comfortable interface - one code line per single query**
-* **Built with modern C++17 functionality (or higher) - no macros and external scripts**
-* **CRUD support**
-* **Pure select query support**
-* **Prepared statements support**
-* **UNION, EXCEPT and INTERSECT support**
+* **Comfortable interface** - one line of code per query
+* **Follows the single responsibility principle** - your data model classes stay as they are: no base class, no code inside them
+* **Built with modern C++** - C++17 or later, no macros and no external code generation in your code
 * **STL compatible**
-* **Custom types binding support**
-* **BLOB support** - maps to `std::vector<char>` or one can bind your custom type
-* **FOREIGN KEY support**
-* **Composite key support**
-* **JOIN support**
-* **Transactions support**
-* **Migrations functionality**
-* **Powerful conditions**
-* **ORDER BY and LIMIT, OFFSET support**
-* **GROUP BY / DISTINCT support**
-* **INDEX support**
-* **Follows single responsibility principle** - no need write code inside your data model classes
-* **Easy integration** - single header only lib.
-* **The only dependency** - libsqlite3
 * **C++ standard code style**
-* **In memory database support** - provide `:memory:` or empty filename
-* **COLLATE support**
-* **Limits setting/getting support**
-* **User defined functions support**
+* **Easy integration** - header-only, libsqlite3 as the only dependency, or `import sqlite_orm;` as a [C++ named module](#named-module-c23)
+
+**Queries**
+* **CRUD** - insert, replace, update and remove objects, by primary key or without one
+* **Select** with conditions, joins of every kind SQLite has ([INNER and LEFT](examples/left_and_inner_join.cpp), [CROSS](examples/cross_join.cpp), [NATURAL](examples/natural_join.cpp), RIGHT, FULL), [subqueries](examples/subquery.cpp), [common table expressions](examples/common_table_expressions.cpp), [GROUP BY](examples/group_by.cpp) and [HAVING](examples/having.cpp), [DISTINCT](examples/distinct.cpp), ORDER BY, LIMIT and OFFSET
+* **Compound selects** - [UNION](examples/union.cpp), [EXCEPT and INTERSECT](examples/except_intersection.cpp)
 * **Window functions** - [example](examples/window_functions.cpp)
-* **Common table expressions (WITH)** - [example](examples/common_table_expressions.cpp)
-* **SAVEPOINT support** - [example](examples/savepoint.cpp)
-* **Triggers support**, synced by `sync_schema` - [example](examples/triggers.cpp)
+* **SQLite's built-in functions** ([core](examples/core_functions.cpp), [date and time](examples/date_time.cpp), math, JSON, FTS5) and [your own](examples/user_defined_functions.cpp)
+* **Prepared statements** - [example](examples/prepared_statement.cpp)
+* **Iteration** over a result row by row - [example](examples/iteration.cpp)
+
+**Schema**
+* **Keys** - [composite primary keys](examples/composite_key.cpp), [foreign keys](examples/foreign_key.cpp) including DEFERRABLE
+* **[Indexes](examples/index.cpp)**, [unique](examples/unique.cpp) and [check](examples/check.cpp) constraints, [collations](examples/collate.cpp), [generated columns](examples/generated_column.cpp)
+* **Triggers** - [example](examples/triggers.cpp)
 * **Views and tables mapped through C++26 reflection** (experimental, needs a compiler with reflection) - [example](examples/view.cpp)
-* **Virtual tables** - FTS5, R\*Tree and table-valued functions such as `dbstat` and `pragma_table_info` - examples: [R\*Tree](examples/rtree.cpp), [dbstat](examples/dbstat.cpp), [PRAGMA functions](examples/pragma_table_valued_functions.cpp)
+* **Migrations** - `sync_schema` brings the database to the schema you declare, triggers and indexes included
+
+**Data**
+* **Your own types** - bind [enums](examples/enum_binding.cpp), [`std::chrono`](examples/chrono_binding.cpp), [`std::any`](examples/any.cpp) or any class of yours
+* **BLOB** - maps to `std::vector<char>`, or [to a type of yours](examples/blob_binding.cpp)
+* **Nullable values** - `std::optional`, `std::unique_ptr`, `std::shared_ptr`
+* **Virtual tables** - FTS5, [R\*Tree](examples/rtree.cpp) and table-valued functions such as [`dbstat`](examples/dbstat.cpp) and [`pragma_table_info`](examples/pragma_table_valued_functions.cpp)
+
+**Connections**
+* **Transactions** and [SAVEPOINT](examples/savepoint.cpp)
+* **In-memory databases** - provide `:memory:` or an empty filename
 * **Thread-safe connections** - [details](docs/thread-safety.md)
 * **Asynchronous storage** - `co_await` your database, with io_uring underneath (Linux, C++20) - [details](docs/async.md)
-* **C++ named module** - `import sqlite_orm;`, see [Named module](#named-module-c23)
+* **Limits** - get and set SQLite's limits
 
 `sqlite_orm` library allows to create easy data model mappings to your database schema. It is built to manage (CRUD) objects with a primary key and without it. It also allows you to specify table names and column names explicitly no matter how your classes actually named. Take a look at example:
 
