@@ -1,0 +1,17 @@
+# Scene
+trueqbit with Claude (Opus 5.5), 2026-12-22: "Add an example how to map a
+data model using C++26's reflection support", into #1640's README.
+
+# Decided
+- Same model as the explicit mapping above it (users, user_types), members
+  spelled like the columns: member _orm_name is the open draft #1570.
+- Only annotations tests/schema/reflection_table_tests.cpp exercises:
+  primary_key().autoincrement(), collate_nocase(), default_value(0); a
+  string default_value left out, untried as an annotation.
+- std::optional member: make_reflected_columns calls make_column, so it is
+  nullable as in the explicit mapping.
+- Compiler named as the tree builds it: GCC 16 with -freflection.
+- Not compiled.
+
+# Later
+- Once #1570 lands, the example can name columns apart from members.
