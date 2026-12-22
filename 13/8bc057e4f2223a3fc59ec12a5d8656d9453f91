@@ -1,0 +1,14 @@
+# Scene
+trueqbit with Claude (Opus 5.5), 2026-12-22: "Merge #1640 and continue";
+#1640 merged into dev as 7db03a03 after fnc12's second approval at its
+head 1bab4cf9, all six checks passed.
+
+# Decided
+- dev merged into release-1.10.0; the one conflict, the Discord badge
+  line, resolved to dev's working link. README equals dev's.
+- release-1.10.0 now differs from dev in CMakeLists.txt's version alone,
+  and contains master. scripts/pre-commit.sh exit 0. Not compiled.
+
+# Later
+- PR release-1.10.0 -> master on trueqbit's yes; tag v1.10, publish,
+  merge master back into dev.
