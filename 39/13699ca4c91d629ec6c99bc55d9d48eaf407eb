@@ -1,0 +1,17 @@
+# Scene
+trueqbit with Claude (Opus 5.5), 2026-12-22: README refresh for v1.10,
+option A of two (A: refresh now; B: PIAF rewrite after the release, as an
+issue). trueqbit: "all your leans", A as a PR into dev up front; draft #1640.
+
+# Decided
+- Views listed together with reflection: SQLITE_ORM_WITH_VIEW follows
+  SQLITE_ORM_CPP_REFLECTION_SUPPORTED (first draft listed them apart).
+- Named module: sqlite_orm_module is created only where sqlite_orm is the
+  top-level CMake project, so FetchContent consumers get the header only.
+- Discord badge added with its working link; release-1.10.0 carries
+  master's doubled URL and takes dev's line on the next dev merge.
+
+# Later
+- Merge dev into release-1.10.0 once #1640 is merged (README conflict on
+  the badge line: take dev's).
+- Issue for the PIAF rewrite of the README, after the release.
