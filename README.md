@@ -53,7 +53,7 @@ Documentation is found in [docs](docs/home.md).
 * **Keys** - [composite primary keys](examples/composite_key.cpp), [foreign keys](examples/foreign_key.cpp) including DEFERRABLE
 * **[Indexes](examples/index.cpp)**, [unique](examples/unique.cpp) and [check](examples/check.cpp) constraints, [collations](examples/collate.cpp), [generated columns](examples/generated_column.cpp)
 * **Triggers** - [example](examples/triggers.cpp)
-* **Views and tables mapped through C++26 reflection** (experimental, needs a compiler with reflection) - [example](examples/view.cpp)
+* **Views and tables mapped through C++26 reflection** (needs a compiler with reflection) - [example](examples/view.cpp)
 * **Migrations** - `sync_schema` brings the database to the schema you declare, triggers and indexes included
 
 **Data**
@@ -119,33 +119,31 @@ More details about making storage can be found in [tutorial](https://github.com/
 
 If your datamodel classes have private or protected members to map to sqlite then you can make a storage with setter and getter functions. More info in the [example](https://github.com/fnc12/sqlite_orm/blob/master/examples/private_class_members.cpp).
 
-## Mapping through C++26 reflection (experimental)
+## Mapping through C++26 reflection
 
-With a compiler that implements C++26 reflection (GCC 16 with `-freflection`), the columns need no explicit definition: `make_table<T>()` derives them from the struct's members. A column takes its member's name; the table takes the name the `_orm_name` annotation gives, or else the type's name. Column constraints are annotations on the members; table constraints, such as a composite primary key or a foreign key, are passed to `make_table<T>(...)`.
+With a compiler that implements C++26 reflection (GCC 16 with `-freflection`), tables and SQL views need no explicit column definitions: `make_table<T>()` and `make_view<T>(select(...))` derive the columns from the struct's members. A column takes its member's name; the table or view takes the name the `_orm_name` annotation gives, or else the type's name. Column constraints are annotations on the members; table constraints, such as a composite primary key or a foreign key, are passed to `make_table<T>(...)`. A view is defined by the `select` its rows come from.
 
 ```c++
-using namespace sqlite_orm;
-
-struct[[= "user_types"_orm_name]] UserType {
-    [[= primary_key().autoincrement()]] int64 id;
+struct[[= "employee"_orm_name]] Employee {
+    [[= primary_key()]] int64 id;
     [[= collate_nocase()]] std::string name;
+    [[= not_null()]] int64 department_id;
+    [[= default_value(0.)]] double salary;
 };
 
-struct[[= "users"_orm_name]] User {
-    [[= primary_key().autoincrement()]] int64 id;
-    [[= collate_nocase()]] std::string first_name;
-    std::string last_name;
-    [[= default_value(0)]] int64 birth_date;
-    std::optional<std::string> image_url;
-    int64 type_id;
+struct[[= "high_earners"_orm_name]] HighEarner {
+    int64 id;
+    std::string name;
+    double salary;
 };
 
-auto storage = make_storage("db.sqlite",
-                            make_table<UserType>(),
-                            make_table<User>(foreign_key(&User::type_id).references(&UserType::id)));
+auto storage = make_storage("",
+                            make_table<Employee>(),
+                            make_view<HighEarner>(select(columns(&Employee::id, &Employee::name, &Employee::salary),
+                                                         where(c(&Employee::salary) > 0.0))));
 ```
 
-The same reflection maps the result of a `select` to a struct as an SQL view, with `make_view<T>(select(...))`: see the [example](examples/view.cpp).
+More in the [example](examples/view.cpp).
 
 # CRUD
 
