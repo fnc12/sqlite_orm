@@ -1,0 +1,11 @@
+# Scene
+trueqbit with Claude (Opus 5.5), 2026-12-22: the version bump of the
+release branch, finding A of the v1.10 release review.
+
+# Decided
+- CMakeLists.txt line 8 is the only place the version is set (no vcpkg.json,
+  conan file or version header); 1.9.1 -> 1.10.0.
+- COMPATIBILITY SameMajorVersion in packaging/CMakeLists.txt left as is:
+  a 1.9 request accepts 1.10 despite #1593's removals and #1635's renames;
+  fnc12's word on it is owed (review finding B).
+- scripts/pre-commit.sh exit 0. Not compiled.
