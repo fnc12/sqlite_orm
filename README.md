@@ -4,7 +4,7 @@
 
 [![C++](https://img.shields.io/badge/c++-%2300599C.svg?style=for-the-badge&logo=c%2B%2B&logoColor=white)](https://en.cppreference.com/w/)
 [![SQLite](https://img.shields.io/badge/sqlite-%2307405e.svg?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/index.html)
-[![](https://dcbadge.limes.pink/api/server/https://discord.gg/kBM4cPZx6a)](https://discord.gg/https://discord.gg/kBM4cPZx6a)
+[![](https://dcbadge.limes.pink/api/server/https://discord.gg/kBM4cPZx6a)](https://discord.gg/kBM4cPZx6a)
 [![GitHub Actions](https://img.shields.io/badge/githubactions-%232671E5.svg?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/fnc12/sqlite_orm/actions)
 [![CMake](https://img.shields.io/badge/CMake-%23008FBA.svg?style=for-the-badge&logo=cmake&logoColor=white)](https://github.com/fnc12/sqlite_orm/blob/dev/CMakeLists.txt)
 [![Stack Overflow](https://img.shields.io/badge/-Stackoverflow-FE7A16?style=for-the-badge&logo=stack-overflow&logoColor=white)](https://stackoverflow.com/search?q=sqlite_orm)
@@ -30,34 +30,44 @@ Documentation is found in [docs](docs/home.md).
 
 # Advantages
 
-* **No raw string queries**
+**Why sqlite_orm**
+* **No raw string queries** - SQL is written in C++, and the compiler checks it
 * **Intuitive syntax**
-* **Comfortable interface - one code line per single query**
-* **Built with modern C++17 functionality (or higher) - no macros and external scripts**
-* **CRUD support**
-* **Pure select query support**
-* **Prepared statements support**
-* **UNION, EXCEPT and INTERSECT support**
+* **Comfortable interface** - one line of code per query
+* **Follows the single responsibility principle** - your data model classes stay as they are: no base class, no code inside them
+* **Built with modern C++** - C++17 or later, no macros and no external code generation in your code
 * **STL compatible**
-* **Custom types binding support**
-* **BLOB support** - maps to `std::vector<char>` or one can bind your custom type
-* **FOREIGN KEY support**
-* **Composite key support**
-* **JOIN support**
-* **Transactions support**
-* **Migrations functionality**
-* **Powerful conditions**
-* **ORDER BY and LIMIT, OFFSET support**
-* **GROUP BY / DISTINCT support**
-* **INDEX support**
-* **Follows single responsibility principle** - no need write code inside your data model classes
-* **Easy integration** - single header only lib.
-* **The only dependency** - libsqlite3
 * **C++ standard code style**
-* **In memory database support** - provide `:memory:` or empty filename
-* **COLLATE support**
-* **Limits setting/getting support**
-* **User defined functions support**
+* **Easy integration** - header-only, libsqlite3 as the only dependency, or `import sqlite_orm;` as a [C++ named module](#named-module-c23)
+
+**Queries**
+* **CRUD** - insert, replace, update and remove objects, by primary key or without one
+* **Select** with conditions, joins of every kind SQLite has ([INNER and LEFT](examples/left_and_inner_join.cpp), [CROSS](examples/cross_join.cpp), [NATURAL](examples/natural_join.cpp), RIGHT, FULL), [subqueries](examples/subquery.cpp), [common table expressions](examples/common_table_expressions.cpp), [GROUP BY](examples/group_by.cpp) and [HAVING](examples/having.cpp), [DISTINCT](examples/distinct.cpp), ORDER BY, LIMIT and OFFSET
+* **Compound selects** - [UNION](examples/union.cpp), [EXCEPT and INTERSECT](examples/except_intersection.cpp)
+* **Window functions** - [example](examples/window_functions.cpp)
+* **SQLite's built-in functions** ([core](examples/core_functions.cpp), [date and time](examples/date_time.cpp), math, JSON, FTS5) and [your own](examples/user_defined_functions.cpp)
+* **Prepared statements** - [example](examples/prepared_statement.cpp)
+* **Iteration** over a result row by row - [example](examples/iteration.cpp)
+
+**Schema**
+* **Keys** - [composite primary keys](examples/composite_key.cpp), [foreign keys](examples/foreign_key.cpp) including DEFERRABLE
+* **[Indexes](examples/index.cpp)**, [unique](examples/unique.cpp) and [check](examples/check.cpp) constraints, [collations](examples/collate.cpp), [generated columns](examples/generated_column.cpp)
+* **Triggers** - [example](examples/triggers.cpp)
+* **Views and tables mapped through C++26 reflection** (needs a compiler with reflection) - [example](examples/view.cpp)
+* **Migrations** - `sync_schema` brings the database to the schema you declare, triggers and indexes included
+
+**Data**
+* **Your own types** - bind [enums](examples/enum_binding.cpp), [`std::chrono`](examples/chrono_binding.cpp), [`std::any`](examples/any.cpp) or any class of yours
+* **BLOB** - maps to `std::vector<char>`, or [to a type of yours](examples/blob_binding.cpp)
+* **Nullable values** - `std::optional`, `std::unique_ptr`, `std::shared_ptr`
+* **Virtual tables** - FTS5, [R\*Tree](examples/rtree.cpp) and table-valued functions such as [`dbstat`](examples/dbstat.cpp) and [`pragma_table_info`](examples/pragma_table_valued_functions.cpp)
+
+**Connections**
+* **Transactions** and [SAVEPOINT](examples/savepoint.cpp)
+* **In-memory databases** - provide `:memory:` or an empty filename
+* **Thread-safe connections** - [details](docs/thread-safety.md)
+* **Asynchronous storage** - `co_await` your database, with io_uring underneath (Linux, C++20) - [details](docs/async.md)
+* **Limits** - get and set SQLite's limits
 
 `sqlite_orm` library allows to create easy data model mappings to your database schema. It is built to manage (CRUD) objects with a primary key and without it. It also allows you to specify table names and column names explicitly no matter how your classes actually named. Take a look at example:
 
@@ -109,6 +119,32 @@ More details about making storage can be found in [tutorial](https://github.com/
 
 If your datamodel classes have private or protected members to map to sqlite then you can make a storage with setter and getter functions. More info in the [example](https://github.com/fnc12/sqlite_orm/blob/master/examples/private_class_members.cpp).
 
+## Mapping through C++26 reflection
+
+With a compiler that implements C++26 reflection (GCC 16 with `-freflection`), tables and SQL views need no explicit column definitions: `make_table<T>()` and `make_view<T>(select(...))` derive the columns from the struct's members. A column takes its member's name; the table or view takes the name the `_orm_name` annotation gives, or else the type's name. Column constraints are annotations on the members; table constraints, such as a composite primary key or a foreign key, are passed to `make_table<T>(...)`. A view is defined by the `select` its rows come from.
+
+```c++
+struct[[= "employee"_orm_name]] Employee {
+    [[= primary_key()]] int64 id;
+    [[= collate_nocase()]] std::string name;
+    [[= not_null()]] int64 department_id;
+    [[= default_value(0.)]] double salary;
+};
+
+struct[[= "high_earners"_orm_name]] HighEarner {
+    int64 id;
+    std::string name;
+    double salary;
+};
+
+auto storage = make_storage("",
+                            make_table<Employee>(),
+                            make_view<HighEarner>(select(columns(&Employee::id, &Employee::name, &Employee::salary),
+                                                         where(c(&Employee::salary) > 0.0))));
+```
+
+More in the [example](examples/view.cpp).
+
 # CRUD
 
 Let's create and insert new `User` into our database. First we need to create a `User` object with any id and call `insert` function. It will return id of just created user or throw exception if something goes wrong.
@@ -141,17 +177,15 @@ try{
 }
 ```
 
-Probably you may not like throwing exceptions. Me too. Exception `std::system_error` is thrown because return type in `get` function is not nullable. You can use alternative version `get_pointer` which returns `std::unique_ptr` and doesn't throw `not_found_exception` if nothing found - just returns `nullptr`.
+Probably you may not like throwing exceptions. Me too. Exception `std::system_error` is thrown because return type in `get` function is not nullable. Where a missing row is an expected case, use `get_optional`, which returns an empty `std::optional`, or `get_pointer`, which returns a `nullptr` `std::unique_ptr`.
 
 ```c++
-if(auto user = storage.get_pointer<User>(insertedId)){
+if(std::optional<User> user = storage.get_optional<User>(insertedId)){
     cout << "user = " << user->firstName << " " << user->lastName << endl;
 }else{
     cout << "no user with id " << insertedId << endl;
 }
 ```
-
-`std::unique_ptr` is used as optional in `sqlite_orm`. Of course there is class optional in C++14 located at `std::experimental::optional`. But we don't want to use it until it is `experimental`.
 
 We can also update our user. It updates row by id provided in `user` object and sets all other non `primary_key` fields to values stored in the passed `user` object. So you can just assign members to `user` object you want and call `update`
 
@@ -806,6 +840,15 @@ Againt a target `sqlite_orm::sqlite_orm` will be available which you can link ag
 ## No CMake
 
 If you want to use the lib directly with Make or something else, just set the inlcude path correctly (should be correct on Linux already), so `sqlite_orm/sqlite_orm.h` is found. As this is a header only lib, there is nothing more you have to do.
+
+## Named module (C++23)
+
+```c++
+#include <sqlite_orm/sqlite_orm_config.h>  // macros cannot be exported by a module
+import sqlite_orm;
+```
+
+sqlite_orm's own CMake build provides the named module as target `sqlite_orm_module`, at C++23 and where the toolchain provides the standard library modules to CMake; [cmake/SqliteOrmModule.cmake](cmake/SqliteOrmModule.cmake) lists the toolchains. The installed package and Fetch Content provide the header, and will provide the module in a later version.
 
 # Requirements
 
