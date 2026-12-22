@@ -1,0 +1,14 @@
+# Scene
+trueqbit with Claude (Opus 5.5), 2026-12-22: "the Advantages section
+needs some love"; trueqbit: keep the marketing lines, single
+responsibility included, in a group of their own; "check and commit".
+
+# Decided
+- Five groups: Why sqlite_orm, Queries, Schema, Data, Connections.
+- Checked before commit: every examples/ and docs/ link resolves;
+  left_and_inner_join.cpp shows INNER and LEFT only, so the joins are
+  named with their own examples (RIGHT, FULL have none); std::shared_ptr
+  is nullable (is_std_ptr); sync_schema drops and recreates a changed
+  index or trigger (sync_dbo); std::chrono is an example of binding your
+  own type, so it is listed under "Your own types".
+- "no macros" qualified "in your code": the library uses macros internally.
