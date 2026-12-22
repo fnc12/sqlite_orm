@@ -1,0 +1,12 @@
+# Scene
+trueqbit with Claude (Opus 5.5), 2026-12-22: "Rather take the example from
+the release draft as yours misses how to create a view"; then "take out
+the 'experimental' marker in the README as this will be stale soon".
+
+# Decided
+- The release notes' code block carried byte for byte (checked), replacing
+  abb79633's users/user_types model; make_view<T> takes the type itself
+  (tests/schema/view_tests.cpp), as the block writes it.
+- "experimental" removed from the README's reflection section and feature
+  bullet; the release notes' summary "(experimental, C++26)" left as is,
+  the request named the README.
