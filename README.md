@@ -4,6 +4,7 @@
 
 [![C++](https://img.shields.io/badge/c++-%2300599C.svg?style=for-the-badge&logo=c%2B%2B&logoColor=white)](https://en.cppreference.com/w/)
 [![SQLite](https://img.shields.io/badge/sqlite-%2307405e.svg?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/index.html)
+[![](https://dcbadge.limes.pink/api/server/https://discord.gg/kBM4cPZx6a)](https://discord.gg/kBM4cPZx6a)
 [![GitHub Actions](https://img.shields.io/badge/githubactions-%232671E5.svg?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/fnc12/sqlite_orm/actions)
 [![CMake](https://img.shields.io/badge/CMake-%23008FBA.svg?style=for-the-badge&logo=cmake&logoColor=white)](https://github.com/fnc12/sqlite_orm/blob/dev/CMakeLists.txt)
 [![Stack Overflow](https://img.shields.io/badge/-Stackoverflow-FE7A16?style=for-the-badge&logo=stack-overflow&logoColor=white)](https://stackoverflow.com/search?q=sqlite_orm)
@@ -57,6 +58,15 @@ Documentation is found in [docs](docs/home.md).
 * **COLLATE support**
 * **Limits setting/getting support**
 * **User defined functions support**
+* **Window functions** - [example](examples/window_functions.cpp)
+* **Common table expressions (WITH)** - [example](examples/common_table_expressions.cpp)
+* **SAVEPOINT support** - [example](examples/savepoint.cpp)
+* **Triggers support**, synced by `sync_schema` - [example](examples/triggers.cpp)
+* **Views and tables mapped through C++26 reflection** (experimental, needs a compiler with reflection) - [example](examples/view.cpp)
+* **Virtual tables** - FTS5, R\*Tree and table-valued functions such as `dbstat` and `pragma_table_info` - examples: [R\*Tree](examples/rtree.cpp), [dbstat](examples/dbstat.cpp), [PRAGMA functions](examples/pragma_table_valued_functions.cpp)
+* **Thread-safe connections** - [details](docs/thread-safety.md)
+* **Asynchronous storage** - `co_await` your database, with io_uring underneath (Linux, C++20) - [details](docs/async.md)
+* **C++ named module** - `import sqlite_orm;`, see [Named module](#named-module-c23)
 
 `sqlite_orm` library allows to create easy data model mappings to your database schema. It is built to manage (CRUD) objects with a primary key and without it. It also allows you to specify table names and column names explicitly no matter how your classes actually named. Take a look at example:
 
@@ -140,17 +150,15 @@ try{
 }
 ```
 
-Probably you may not like throwing exceptions. Me too. Exception `std::system_error` is thrown because return type in `get` function is not nullable. You can use alternative version `get_pointer` which returns `std::unique_ptr` and doesn't throw `not_found_exception` if nothing found - just returns `nullptr`.
+Probably you may not like throwing exceptions. Me too. Exception `std::system_error` is thrown because return type in `get` function is not nullable. Where a missing row is an expected case, use `get_optional`, which returns an empty `std::optional`, or `get_pointer`, which returns a `nullptr` `std::unique_ptr`.
 
 ```c++
-if(auto user = storage.get_pointer<User>(insertedId)){
+if(std::optional<User> user = storage.get_optional<User>(insertedId)){
     cout << "user = " << user->firstName << " " << user->lastName << endl;
 }else{
     cout << "no user with id " << insertedId << endl;
 }
 ```
-
-`std::unique_ptr` is used as optional in `sqlite_orm`. Of course there is class optional in C++14 located at `std::experimental::optional`. But we don't want to use it until it is `experimental`.
 
 We can also update our user. It updates row by id provided in `user` object and sets all other non `primary_key` fields to values stored in the passed `user` object. So you can just assign members to `user` object you want and call `update`
 
@@ -805,6 +813,15 @@ Againt a target `sqlite_orm::sqlite_orm` will be available which you can link ag
 ## No CMake
 
 If you want to use the lib directly with Make or something else, just set the inlcude path correctly (should be correct on Linux already), so `sqlite_orm/sqlite_orm.h` is found. As this is a header only lib, there is nothing more you have to do.
+
+## Named module (C++23)
+
+```c++
+#include <sqlite_orm/sqlite_orm_config.h>  // macros cannot be exported by a module
+import sqlite_orm;
+```
+
+sqlite_orm's own CMake build provides the named module as target `sqlite_orm_module`, at C++23 and where the toolchain provides the standard library modules to CMake; [cmake/SqliteOrmModule.cmake](cmake/SqliteOrmModule.cmake) lists the toolchains. The installed package and Fetch Content provide the header, and will provide the module in a later version.
 
 # Requirements
 
