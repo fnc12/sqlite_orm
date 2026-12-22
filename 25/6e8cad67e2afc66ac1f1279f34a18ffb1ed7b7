@@ -1,0 +1,21 @@
+# Scene
+trueqbit with Claude (Opus 5.5), 2026-12-22: fnc12 agreed on Discord to a
+release-1.10.0 branch ("yes please"); trueqbit: "go ahead".
+
+# Decided
+- Branch release-1.10.0 from origin/dev 049bee1e (name as trueqbit proposed
+  to fnc12; v1.9.1 used release_v1.9.1), worktree C:\projects\wt-release-1.10.0.
+- master merged in so the branch merges into master cleanly. Conflicts
+  resolved to dev, each checked: dev/statement_serializer.h (dev split it;
+  the indexed-column fix 28665ef2 is in dev/serialization/statement_serializer.h,
+  with a stricter case 0), examples/any.cpp (dev's C++17 version; master's
+  fixes are dev's dd644143/ed147d28), the amalgamation (dev's, regenerated).
+- Against dev the merge brings only the version line 1.9.1 and fnc12's
+  Discord badge b045f1b9, whose link is broken (discord.gg doubled);
+  trueqbit: the README refresh PR into dev corrects it.
+- scripts/pre-commit.sh exit 0, nothing changed. Not compiled; CI's run is
+  the verdict (merge of the main line).
+
+# Later
+- PR release-1.10.0 -> master, on trueqbit's yes; then tag v1.10 on
+  master, publish the draft release, merge master back into dev.
