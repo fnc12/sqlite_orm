@@ -1,0 +1,39 @@
+{
+  "@context": "0field://metatrom-ag/Continuity/workbench.jsonld",
+  "@id": "0field://fnc12/sqlite_orm@refs/notes/continuity:12927d233a962a157ba81d7b01c46814a8daaf49",
+  "@type": "Note",
+  "modelVersion": "0.9.1",
+  "commit": {
+    "@id": "0field://fnc12/sqlite_orm@12927d233a962a157ba81d7b01c46814a8daaf49"
+  },
+  "takes": [
+    {
+      "@type": "Take",
+      "scene": "trueqbit with Claude (Opus 5.5), 2026-12-23: v1.10 release PR #1641 merged into master.",
+      "decided": [
+        {
+          "@type": "Decision",
+          "text": "packaging/CMakeLists.txt keeps COMPATIBILITY SameMajorVersion (fnc12, #1641 comment and Discord with trueqbit): everything #1593 removed was announced for removal in v1.10 throughout 1.9 with replacements in place, and the config macros were not public before 1.10. A change of the compatibility policy is a decision of its own, outside the release.",
+          "governs": [
+            {
+              "@id": "0field://github:fnc12/sqlite_orm/issues/1641"
+            },
+            {
+              "@id": "0field://github:fnc12/sqlite_orm/issues/1593"
+            }
+          ]
+        },
+        {
+          "@type": "Decision",
+          "text": "fnc12 publishes the v1.10 release and removes his draft comment from the notes at publish."
+        }
+      ],
+      "later": [
+        {
+          "@type": "Deferral",
+          "text": "Merge master back into dev so dev carries 1.10.0."
+        }
+      ]
+    }
+  ]
+}
