@@ -1,25 +1,23 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
 
 #if SQLITE_VERSION_NUMBER >= 3006019
 using namespace sqlite_orm;
 
-#ifdef SQLITE_ORM_OPTIONAL_SUPPORTED
-
 TEST_CASE("issue1357") {
     struct Employee {
-        int m_empno;
+        int64 m_empno;
         std::string m_ename;
         std::string m_job;
         std::optional<int> m_mgr;
         std::string m_hiredate;
         double m_salary;
         std::optional<double> m_commission;
-        int m_depno;
+        int64 m_depno;
     };
 
     struct Department {
-        int m_deptno;
+        int64 m_deptno;
         std::string m_deptname;
         std::string m_loc;
     };
@@ -47,5 +45,4 @@ TEST_CASE("issue1357") {
     storage.insert(Employee{2, "Allen", "Salesman", 2, "2002-02-12", 20000.0, 0.0, 1});
     REQUIRE_NOTHROW(storage.sync_schema(true));
 }
-#endif
 #endif

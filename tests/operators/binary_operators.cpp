@@ -1,5 +1,5 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
 
 using namespace sqlite_orm;
 
@@ -8,11 +8,6 @@ TEST_CASE("binary operators") {
 
     struct User {
         int id = 0;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        User() = default;
-        User(int id) : id{id} {}
-#endif
     };
     auto storage = make_storage({}, make_table("users", make_column("id", &User::id)));
     storage.sync_schema();

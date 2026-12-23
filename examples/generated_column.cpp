@@ -2,8 +2,8 @@
  *  Thanks to that nice website https://database.guide/how-to-create-a-computed-column-in-sqlite/ for this example.
  */
 
-#include <sqlite_orm/sqlite_orm.h>
 #include <iostream>
+#include <sqlite_orm/sqlite_orm.h>
 
 #if SQLITE_VERSION_NUMBER >= 3031000
 #define ENABLE_THIS_EXAMPLE
@@ -23,12 +23,6 @@ int main() {
         int quantity = 0;
         float price = 0;
         float totalValue = 0;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        Product() {}
-        Product(int id, std::string name, int quantity, float price, float totalValue = 0.f) :
-            id{id}, name{std::move(name)}, quantity{quantity}, price{price}, totalValue{totalValue} {}
-#endif
     };
     auto storage = make_storage({},
                                 make_table("products",

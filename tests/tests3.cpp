@@ -1,11 +1,11 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
 
 using namespace sqlite_orm;
 
 TEST_CASE("Multi order by") {
     struct Singer {
-        int id;
+        int64 id;
         std::string name;
         std::string gender;
     };
@@ -50,7 +50,7 @@ TEST_CASE("Multi order by") {
 
 TEST_CASE("Issue 105") {
     struct Data {
-        int str;
+        int64 str;
     };
 
     auto storage = make_storage("", make_table("data", make_column("str", &Data::str, primary_key())));
@@ -93,15 +93,16 @@ TEST_CASE("Issue 87") {
                        where(c(&Data::mDefault) == data.mDefault));
 }
 
-#ifndef SQLITE_ORM_OMITS_CODECVT
+#ifndef SQLITE_ORM_OMIT_CODECVT
 TEST_CASE("Wide string") {
 
     struct Alphabet {
-        int id;
+        int64 id;
         std::wstring letters;
     };
 
-    auto storage = make_storage("wideStrings.sqlite",
+    const auto filename = "wideStrings.sqlite";
+    auto storage = make_storage(filename,
                                 make_table("alphabets",
                                            make_column("id", &Alphabet::id, primary_key()),
                                            make_column("letters", &Alphabet::letters)));
@@ -119,8 +120,9 @@ TEST_CASE("Wide string") {
         auto id = storage.insert(Alphabet{0, expectedString});
         REQUIRE(storage.get<Alphabet>(id).letters == expectedString);
     }
+    std::remove(filename);
 }
-#endif  //  SQLITE_ORM_OMITS_CODECVT
+#endif  //  SQLITE_ORM_OMIT_CODECVT
 
 TEST_CASE("Busy timeout") {
     auto storage = make_storage("testBusyTimeout.sqlite");
@@ -248,7 +250,7 @@ TEST_CASE("Aggregate functions") {
 
 TEST_CASE("Open forever") {
     struct User {
-        int id;
+        int64 id;
         std::string name;
     };
 
@@ -295,7 +297,8 @@ TEST_CASE("Blob") {
         return data;
     };
 
-    auto storage = make_storage("blob.db", make_table("blob", make_column("data", &BlobData::data)));
+    auto filename = "blob.db";
+    auto storage = make_storage(filename, make_table("blob", make_column("data", &BlobData::data)));
     storage.sync_schema();
     storage.remove_all<BlobData>();
 
@@ -338,6 +341,7 @@ TEST_CASE("Blob") {
     storage.insert(BlobData{});
 
     free(data);
+    std::remove(filename);
 }
 
 /**
@@ -345,7 +349,7 @@ TEST_CASE("Blob") {
  */
 TEST_CASE("Escape chars") {
     struct Employee {
-        int id;
+        int64 id;
         std::string name;
         int age;
         std::string address;

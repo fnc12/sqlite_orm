@@ -1,5 +1,7 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <cstdio>  //  std::remove
+#include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 #include "catch_matchers.h"
 
 using namespace sqlite_orm;
@@ -189,8 +191,7 @@ int MultiSum::objectsCount = 0;
 int FirstFunction::objectsCount = 0;
 int FirstFunction::callsCount = 0;
 
-#if __cpp_aligned_new >= 201606L
-struct alignas(2 * __STDCPP_DEFAULT_NEW_ALIGNMENT__) OverAlignedScalarFunction {
+struct SQLITE_ORM_MSVC_SUPPRESS_OVERALIGNMENT(alignas(2 * __STDCPP_DEFAULT_NEW_ALIGNMENT__)) OverAlignedScalarFunction {
     int operator()(int arg) const {
         return arg;
     }
@@ -200,7 +201,8 @@ struct alignas(2 * __STDCPP_DEFAULT_NEW_ALIGNMENT__) OverAlignedScalarFunction {
     }
 };
 
-struct alignas(2 * __STDCPP_DEFAULT_NEW_ALIGNMENT__) OverAlignedAggregateFunction {
+struct SQLITE_ORM_MSVC_SUPPRESS_OVERALIGNMENT(alignas(2 * __STDCPP_DEFAULT_NEW_ALIGNMENT__))
+    OverAlignedAggregateFunction {
     double sum = 0;
 
     void step(double arg) {
@@ -212,6 +214,17 @@ struct alignas(2 * __STDCPP_DEFAULT_NEW_ALIGNMENT__) OverAlignedAggregateFunctio
 
     static const char* name() {
         return "OVERALIGNED2";
+    }
+};
+
+#ifdef SQLITE_ORM_CPP_STATIC_CALL_OPERATOR_SUPPORTED
+struct StaticCallOpFunction {
+    static bool operator()(int x, int y) {
+        return x == y;
+    }
+
+    static const char* name() {
+        return "STATICCALLOP";
     }
 };
 #endif
@@ -278,7 +291,8 @@ struct NonDefaultCtorAggregateFunction {
 };
 
 TEST_CASE("custom functions") {
-    using Catch::Matchers::ContainsSubstring;
+    const ErrorCodeExceptionMatcher noMemExceptionMatcher(sqlite_errc(SQLITE_NOMEM));
+    const ErrorCodeExceptionMatcher notFoundExceptionMatcher(orm_error_code::function_not_found);
 
     SqrtFunction::callsCount = 0;
     StatelessHasPrefixFunction::callsCount = 0;
@@ -291,15 +305,10 @@ TEST_CASE("custom functions") {
     }
     SECTION("file") {
         path = "custom_function.sqlite";
-        ::remove(path.c_str());
+        std::remove(path.c_str());
     }
     struct User {
         int id = 0;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        User() = default;
-        User(int id) : id{id} {}
-#endif
     };
     auto storage = make_storage(path, make_table("users", make_column("id", &User::id)));
     storage.sync_schema();
@@ -313,11 +322,11 @@ TEST_CASE("custom functions") {
     // test w/o a result set, i.e when the final aggregate call is the first to require the aggregate function
     REQUIRE_THROWS_MATCHES(storage.select(func<NonAllocatableAggregateFunction>(&User::id)),
                            std::system_error,
-                           ErrorCodeExceptionMatcher(sqlite_errc(SQLITE_NOMEM)));
+                           noMemExceptionMatcher);
     storage.delete_aggregate_function<NonAllocatableAggregateFunction>();
 
     //   call before creation
-    REQUIRE_THROWS_WITH(storage.select(func<SqrtFunction>(4)), ContainsSubstring("no such function"));
+    REQUIRE_THROWS_MATCHES(storage.select(func<SqrtFunction>(4)), std::system_error, notFoundExceptionMatcher);
 
     //  create function
     REQUIRE(SqrtFunction::callsCount == 0);
@@ -429,7 +438,7 @@ TEST_CASE("custom functions") {
     storage.create_aggregate_function<NonAllocatableAggregateFunction>();
     REQUIRE_THROWS_MATCHES(storage.select(func<NonAllocatableAggregateFunction>(&User::id)),
                            std::system_error,
-                           ErrorCodeExceptionMatcher(sqlite_errc(SQLITE_NOMEM)));
+                           noMemExceptionMatcher);
     storage.delete_aggregate_function<NonAllocatableAggregateFunction>();
 
     storage.create_scalar_function<FirstFunction>();
@@ -473,13 +482,21 @@ TEST_CASE("custom functions") {
     }
     storage.delete_aggregate_function<MultiSum>();
 
-#if __cpp_aligned_new >= 201606L
     {
         storage.create_scalar_function<OverAlignedScalarFunction>();
         REQUIRE_NOTHROW(storage.delete_scalar_function<OverAlignedScalarFunction>());
         storage.create_aggregate_function<OverAlignedAggregateFunction>();
         REQUIRE_NOTHROW(storage.delete_aggregate_function<OverAlignedAggregateFunction>());
     }
+
+#ifdef SQLITE_ORM_CPP_STATIC_CALL_OPERATOR_SUPPORTED
+    storage.create_scalar_function<StaticCallOpFunction>();
+    {
+        auto rows = storage.select(func<StaticCallOpFunction>(1, 1));
+        decltype(rows) expected{true};
+        REQUIRE(rows == expected);
+    }
+    storage.delete_scalar_function<StaticCallOpFunction>();
 #endif
 
     storage.create_scalar_function<NonDefaultCtorScalarFunction>(42);
@@ -525,10 +542,34 @@ struct stateful_scalar {
 inline constexpr stateful_scalar offset0{};
 
 TEST_CASE("generalized scalar udf") {
+    struct functor {
+        bool operator()(int&, int&) const = delete;
+
+        bool operator()(const int&, const int&) const {
+            return true;
+        }
+
+#ifdef SQLITE_ORM_CPP_STATIC_CALL_OPERATOR_SUPPORTED
+        static bool operator()(int, int) {
+            return true;
+        }
+#endif
+    };
+#ifdef SQLITE_ORM_CPP_STATIC_CALL_OPERATOR_SUPPORTED
+    // note: this static lambda lives up here because of GCC 13.2 and mangling issues
+    constexpr auto lambda_static_dummy = [](unsigned long errcode) static {
+        return errcode != 0;
+    };
+#endif
+
     auto storage = make_storage("");
     storage.sync_schema();
 
     SECTION("freestanding function") {
+#if (defined(SQLITE_ORM_COMPILER_GNU_GCC) && (__GNUC__ < 12)) ||                                                       \
+    (defined(SQLITE_ORM_COMPILER_MS_MSVC) && _MSC_VER < 1930)
+        SKIP("GCC < 12 cannot use this function as NTTP in quoted scalar tests.");
+#else
         constexpr auto err_fatal_error_f = "ERR_FATAL_ERROR"_scalar.quote(ERR_FATAL_ERROR);
         storage.create_scalar_function<err_fatal_error_f>();
         {
@@ -537,8 +578,12 @@ TEST_CASE("generalized scalar udf") {
             REQUIRE(rows == expected);
         }
         storage.delete_scalar_function<err_fatal_error_f>();
+#endif
     }
     SECTION("stateless lambda") {
+#if (defined(SQLITE_ORM_COMPILER_MS_MSVC) && _MSC_VER < 1930)
+        SKIP("MSVC < 1930 cannot use this function as NTTP in quoted scalar tests.");
+#else
         constexpr auto is_fatal_error_f = "is_fatal_error"_scalar.quote([](unsigned long errcode) {
             return errcode != 0;
         });
@@ -549,8 +594,26 @@ TEST_CASE("generalized scalar udf") {
             REQUIRE(rows == expected);
         }
         storage.delete_scalar_function<is_fatal_error_f>();
+#endif
     }
+#ifdef SQLITE_ORM_CPP_STATIC_CALL_OPERATOR_SUPPORTED
+    SECTION("stateless static lambda") {
+        constexpr auto is_fatal_error_f = "is_fatal_error"_scalar.quote([](unsigned long errcode) static {
+            return errcode != 0;
+        });
+        storage.create_scalar_function<is_fatal_error_f>();
+        {
+            auto rows = storage.select(is_fatal_error_f(1));
+            decltype(rows) expected{true};
+            REQUIRE(rows == expected);
+        }
+        storage.delete_scalar_function<is_fatal_error_f>();
+    }
+#endif
     SECTION("function object instance") {
+#if (defined(SQLITE_ORM_COMPILER_MS_MSVC) && _MSC_VER < 1930)
+        SKIP("MSVC < 1930 cannot use this function as NTTP in quoted scalar tests.");
+#else
         constexpr auto equal_to_int_f = "equal_to"_scalar.quote(std::equal_to<int>{});
         storage.create_scalar_function<equal_to_int_f>();
         {
@@ -559,8 +622,12 @@ TEST_CASE("generalized scalar udf") {
             REQUIRE(rows == expected);
         }
         storage.delete_scalar_function<equal_to_int_f>();
+#endif
     }
     SECTION("explicit function object type") {
+#if (defined(SQLITE_ORM_COMPILER_MS_MSVC) && _MSC_VER < 1930)
+        SKIP("MSVC < 1930 cannot use this function as NTTP in quoted scalar tests.");
+#else
         constexpr auto equal_to_int_f = "equal_to"_scalar.quote<std::equal_to<int>>();
         storage.create_scalar_function<equal_to_int_f>();
         {
@@ -569,8 +636,12 @@ TEST_CASE("generalized scalar udf") {
             REQUIRE(rows == expected);
         }
         storage.delete_scalar_function<equal_to_int_f>();
+#endif
     }
     SECTION("'transparent' function object instance") {
+#if (defined(SQLITE_ORM_COMPILER_MS_MSVC) && _MSC_VER < 1930)
+        SKIP("MSVC < 1930 cannot use this function as NTTP in quoted scalar tests.");
+#else
         constexpr auto equal_to_int_f =
             "equal_to"_scalar.quote<bool(const int&, const int&) const>(std::equal_to<void>{});
         storage.create_scalar_function<equal_to_int_f>();
@@ -580,8 +651,12 @@ TEST_CASE("generalized scalar udf") {
             REQUIRE(rows == expected);
         }
         storage.delete_scalar_function<equal_to_int_f>();
+#endif
     }
     SECTION("explicit 'transparent' function object type") {
+#if (defined(SQLITE_ORM_COMPILER_MS_MSVC) && _MSC_VER < 1930)
+        SKIP("MSVC < 1930 cannot use this function as NTTP in quoted scalar tests.");
+#else
         constexpr auto equal_to_int_f =
             "equal_to"_scalar.quote<bool(const int&, const int&) const, std::equal_to<void>>();
         storage.create_scalar_function<equal_to_int_f>();
@@ -591,8 +666,25 @@ TEST_CASE("generalized scalar udf") {
             REQUIRE(rows == expected);
         }
         storage.delete_scalar_function<equal_to_int_f>();
+#endif
     }
+#ifdef SQLITE_ORM_CPP_STATIC_CALL_OPERATOR_SUPPORTED
+    SECTION("function object instance with static call operator") {
+        constexpr auto f = "f"_scalar.quote<bool(int, int)>(functor{});
+        storage.create_scalar_function<f>();
+        {
+            auto rows = storage.select(f(0, 1));
+            decltype(rows) expected{true};
+            REQUIRE(rows == expected);
+        }
+        storage.delete_scalar_function<f>();
+    }
+#endif
     SECTION("specialized template function") {
+#if (defined(SQLITE_ORM_COMPILER_GNU_GCC) && (__GNUC__ < 12)) ||                                                       \
+    (defined(SQLITE_ORM_COMPILER_MS_MSVC) && _MSC_VER < 1930)
+        SKIP("GCC < 12 cannot use std::clamp specialization as NTTP.");
+#else
         constexpr auto clamp_int_f = "clamp_int"_scalar.quote(std::clamp<int>);
         storage.create_scalar_function<clamp_int_f>();
         {
@@ -601,8 +693,13 @@ TEST_CASE("generalized scalar udf") {
             REQUIRE(rows == expected);
         }
         storage.delete_scalar_function<clamp_int_f>();
+#endif
     }
     SECTION("overloaded template function") {
+#if (defined(SQLITE_ORM_COMPILER_GNU_GCC) && (__GNUC__ < 12)) ||                                                       \
+    (defined(SQLITE_ORM_COMPILER_MS_MSVC) && _MSC_VER < 1930)
+        SKIP("GCC < 12 cannot use std::clamp overload as NTTP.");
+#else
         constexpr auto clamp_int_f =
             "clamp_int"_scalar.quote<const int&(const int&, const int&, const int&)>(std::clamp);
         storage.create_scalar_function<clamp_int_f>();
@@ -612,18 +709,25 @@ TEST_CASE("generalized scalar udf") {
             REQUIRE(rows == expected);
         }
         storage.delete_scalar_function<clamp_int_f>();
+#endif
     }
     SECTION("non-copyable function object") {
-        constexpr auto idfunc_f = "idfunc"_scalar.quote<noncopyable_scalar>();
-        storage.create_scalar_function<idfunc_f>();
+        // note: unlike msvc, gcc+clang require a constant template parameter to be copyable (and probably rightly so);
+        // so we must explicitly use an ordinary l-value expression from a global quoted function.
+
+        static constexpr auto idfunc_f = "idfunc"_scalar.quote<noncopyable_scalar>();
+        storage.create_scalar_function<(idfunc_f)>();
         {
             auto rows = storage.select(idfunc_f(1));
             decltype(rows) expected{1};
             REQUIRE(rows == expected);
         }
-        storage.delete_scalar_function<idfunc_f>();
+        storage.delete_scalar_function<(idfunc_f)>();
     }
     SECTION("stateful function object") {
+#if (defined(SQLITE_ORM_COMPILER_MS_MSVC) && _MSC_VER < 1930)
+        SKIP("MSVC < 1930 cannot use this function as NTTP in quoted scalar tests.");
+#else
         constexpr auto offset0_f = "offset0"_scalar.quote(offset0);
         storage.create_scalar_function<offset0_f>();
         {
@@ -632,8 +736,13 @@ TEST_CASE("generalized scalar udf") {
             REQUIRE(rows == expected);
         }
         storage.delete_scalar_function<offset0_f>();
+#endif
     }
     SECTION("escaped function identifier") {
+#if (defined(SQLITE_ORM_COMPILER_GNU_GCC) && (__GNUC__ < 12)) ||                                                       \
+    (defined(SQLITE_ORM_COMPILER_MS_MSVC) && _MSC_VER < 1930)
+        SKIP("GCC < 12 cannot use std::clamp specialization as NTTP.");
+#else
         constexpr auto clamp_f = R"("clamp int")"_scalar.quote(std::clamp<int>);
         storage.create_scalar_function<clamp_f>();
         {
@@ -642,6 +751,7 @@ TEST_CASE("generalized scalar udf") {
             REQUIRE(rows == expected);
         }
         storage.delete_scalar_function<clamp_f>();
+#endif
     }
 }
 #endif

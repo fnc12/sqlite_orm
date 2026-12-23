@@ -1,5 +1,6 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <cstring>  //  std::strcmp
+#include <sqlite_orm/sqlite_orm.h>
 
 #include "prepared_common.h"
 
@@ -76,7 +77,7 @@ TEST_CASE("Prepared insert") {
                         insert(into<User>(), columns(&User::id, &User::name), values(std::make_tuple(1, "Ellie"))));
                     storage.execute(statement);
                     REQUIRE(get<0>(statement) == 1);
-                    REQUIRE(::strcmp(get<1>(statement), "Ellie") == 0);
+                    REQUIRE(std::strcmp(get<1>(statement), "Ellie") == 0);
                 }
                 SECTION("no statement") {
                     storage.insert(into<User>(), columns(&User::id, &User::name), values(std::make_tuple(1, "Ellie")));
@@ -93,9 +94,9 @@ TEST_CASE("Prepared insert") {
                                                values(std::make_tuple(1, "Ellie"), std::make_tuple(5, "Calvin"))));
                     storage.execute(statement);
                     REQUIRE(get<0>(statement) == 1);
-                    REQUIRE(::strcmp(get<1>(statement), "Ellie") == 0);
+                    REQUIRE(std::strcmp(get<1>(statement), "Ellie") == 0);
                     REQUIRE(get<2>(statement) == 5);
-                    REQUIRE(::strcmp(get<3>(statement), "Calvin") == 0);
+                    REQUIRE(std::strcmp(get<3>(statement), "Calvin") == 0);
                 }
                 SECTION("no statement") {
                     storage.insert(into<User>(),
@@ -150,8 +151,8 @@ TEST_CASE("Prepared insert") {
         storage.replace(User{2, "Shy'm"});
         storage.replace(User{3, "Maître Gims"});
 
-        storage.replace(UserAndVisit{2, 1, "Glad you came"});
-        storage.replace(UserAndVisit{3, 1, "Shine on"});
+        storage.insert(UserAndVisit{2, 1, "Glad you came"});
+        storage.insert(UserAndVisit{3, 1, "Shine on"});
 
         User user{0, "Stromae"};
         SECTION("by ref") {

@@ -1,9 +1,11 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
+#include "catch_matchers.h"
 
-#include <vector>  //  std::vector
+#include <cstdio>  //  std::remove
+#include <cstring>  //  std::strncmp
 #include <string>  //  std::string
-#include <cstdio>  //  remove
+#include <vector>  //  std::vector
 
 using namespace sqlite_orm;
 
@@ -13,11 +15,11 @@ TEST_CASE("Limits") {
     storage.sync_schema();
 
     SECTION("length") {
-        auto length = storage.limit.length();
-        auto newLength = length - 10;
+        auto lengthValue = storage.limit.length();
+        auto newLength = lengthValue - 10;
         storage.limit.length(newLength);
-        length = storage.limit.length();
-        REQUIRE(length == newLength);
+        lengthValue = storage.limit.length();
+        REQUIRE(lengthValue == newLength);
     }
     SECTION("sql_length") {
         auto sqlLength = storage.limit.sql_length();
@@ -101,17 +103,21 @@ TEST_CASE("Limits") {
 }
 
 TEST_CASE("Custom collate") {
-    using Catch::Matchers::ContainsSubstring;
+#if SQLITE_VERSION_NUMBER >= 3008008
+    const ErrorCodeExceptionMatcher collSequExceptionMatcher(sqlite_errc(SQLITE_ERROR_MISSING_COLLSEQ));
+#else
+    const ErrorCodeExceptionMatcher collSequExceptionMatcher(sqlite_errc(SQLITE_ERROR));
+#endif
 
     struct Item {
-        int id;
+        int64 id;
         std::string name;
     };
 
     struct OtotoCollation {
         int operator()(int leftLength, const void* lhs, int rightLength, const void* rhs) const {
             if (leftLength == rightLength) {
-                return ::strncmp((const char*)lhs, (const char*)rhs, leftLength);
+                return std::strncmp((const char*)lhs, (const char*)rhs, leftLength);
             } else {
                 return 1;
             }
@@ -141,7 +147,7 @@ TEST_CASE("Custom collate") {
     }
 
     auto filename = "custom_collate.sqlite";
-    ::remove(filename);
+    std::remove(filename);
     auto storage = make_storage(
         filename,
         make_table("items", make_column("id", &Item::id, primary_key()), make_column("name", &Item::name)));
@@ -153,7 +159,7 @@ TEST_CASE("Custom collate") {
     if (useLegacyScript) {
         storage.create_collation("ototo", [](int leftLength, const void* lhs, int rightLength, const void* rhs) {
             if (leftLength == rightLength) {
-                return ::strncmp((const char*)lhs, (const char*)rhs, leftLength);
+                return std::strncmp((const char*)lhs, (const char*)rhs, leftLength);
             } else {
                 return 1;
             }
@@ -186,12 +192,16 @@ TEST_CASE("Custom collate") {
     } else {
         storage.delete_collation<OtotoCollation>();
     }
-    REQUIRE_THROWS_WITH(storage.select(&Item::name, where(is_equal(&Item::name, "Mercury").collate("ototo"))),
-                        ContainsSubstring("no such collation sequence"));
-    REQUIRE_THROWS_WITH(storage.select(&Item::name, where(is_equal(&Item::name, "Mercury").collate<OtotoCollation>())),
-                        ContainsSubstring("no such collation sequence"));
-    REQUIRE_THROWS_WITH(storage.select(&Item::name, where(is_equal(&Item::name, "Mercury").collate("ototo2"))),
-                        ContainsSubstring("no such collation sequence"));
+    REQUIRE_THROWS_MATCHES(storage.select(&Item::name, where(is_equal(&Item::name, "Mercury").collate("ototo"))),
+                           std::system_error,
+                           collSequExceptionMatcher);
+    REQUIRE_THROWS_MATCHES(
+        storage.select(&Item::name, where(is_equal(&Item::name, "Mercury").collate<OtotoCollation>())),
+        std::system_error,
+        collSequExceptionMatcher);
+    REQUIRE_THROWS_MATCHES(storage.select(&Item::name, where(is_equal(&Item::name, "Mercury").collate("ototo2"))),
+                           std::system_error,
+                           collSequExceptionMatcher);
 
     rows = storage.select(&Item::name,
                           where(is_equal(&Item::name, "Mercury").collate("alwaysequal")),
@@ -216,12 +226,13 @@ TEST_CASE("Custom collate") {
 
 TEST_CASE("Vacuum") {
     struct Item {
-        int id;
+        int64 id;
         std::string name;
     };
 
+    const auto filename = "vacuum.sqlite";
     auto storage = make_storage(
-        "vacuum.sqlite",
+        filename,
         make_table("items", make_column("id", &Item::id, primary_key()), make_column("name", &Item::name)));
     storage.sync_schema();
     storage.insert(Item{0, "One"});
@@ -231,4 +242,6 @@ TEST_CASE("Vacuum") {
     storage.insert(Item{0, "Five"});
     storage.remove_all<Item>();
     storage.vacuum();
+
+    std::remove(filename);
 }

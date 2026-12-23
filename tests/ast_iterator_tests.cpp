@@ -1,29 +1,85 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 
 #include <typeindex>  //  std::type_index
 
 using namespace sqlite_orm;
-using internal::alias_column_t;
 using internal::alias_holder;
+using internal::alias_qualified_column_t;
 using internal::column_alias;
 using internal::column_pointer;
 using internal::iterate_ast;
+
+#ifdef SQLITE_ORM_CPP_EXPLICIT_GENERIC_LAMBDA_SUPPORTED
+template<class... L>
+struct overloaded : L... {
+    using L::operator()...;
+};
+#if __cpp_deduction_guides < 201907L
+template<class... L>
+overloaded(L...) -> overloaded<L...>;
+#endif
+#endif
 
 TEST_CASE("ast_iterator") {
     struct User {
         int id = 0;
         std::string name;
     };
+#ifdef SQLITE_ORM_FTS5_SUPPORTED
+    constexpr auto user_table = c<User>();
+    using user_hidden = fts5::hidden_fields_of<User>;
+#endif
+
     std::vector<std::type_index> typeIndexes;
     decltype(typeIndexes) expected;
-    auto lambda = [&typeIndexes](auto& value) {
+    const auto lambda = [&typeIndexes](auto& value) {
         typeIndexes.push_back(typeid(value));
     };
+#ifdef SQLITE_ORM_CPP_EXPLICIT_GENERIC_LAMBDA_SUPPORTED
+    const auto nodeLambda = overloaded{
+        [&typeIndexes]<class UDF, class... CallArgs>(std::true_type,
+                                                     const internal::app_function_call<UDF, CallArgs...>& udfCall) {
+            typeIndexes.push_back(typeid(udfCall.name));
+        },
+        [&typeIndexes](std::true_type, const internal::named_collate_base& collateCall) {
+            typeIndexes.push_back(typeid(collateCall));
+        },
+#ifdef SQLITE_ORM_WITH_CPP20_ALIASES
+        [&typeIndexes]<class Sig, class CP, class X, class Y, class Z>(
+            std::true_type,
+            const internal::
+                builtin_function_call<std::remove_const_t<decltype(internal::highlight)>, Sig, CP, X, Y, Z>&) {
+            typeIndexes.push_back(typeid(internal::table_type_of_t<CP>));
+        },
+#else
+        [&typeIndexes]<class R, class CP, class X, class Y, class Z>(
+            std::true_type,
+            const internal::builtin_function_t<R, internal::highlight_string, CP, X, Y, Z>&) {
+            typeIndexes.push_back(typeid(internal::table_type_of_t<CP>));
+        },
+#endif
+        // swallow leaf expressions
+        [](auto&) {}};
+#endif
+
     SECTION("bindables") {
         auto node = select(1);
         expected.push_back(typeid(int));
         iterate_ast(node, lambda);
+    }
+    SECTION("unary operators") {
+        SECTION("unary minus") {
+            auto node = minus(&User::id);
+            expected.push_back(typeid(&User::id));
+            iterate_ast(node, lambda);
+        }
+        SECTION("bitwise not") {
+            auto node = bitwise_not(5);
+            expected.push_back(typeid(int));
+            iterate_ast(node, lambda);
+        }
     }
     SECTION("aggregate functions") {
         SECTION("avg") {
@@ -183,6 +239,22 @@ TEST_CASE("ast_iterator") {
             auto node = order_by(1);
             iterate_ast(node, lambda);
         }
+        SECTION("normal") {
+            auto node = order_by(&User::id);
+            expected.push_back(typeid(&User::id));
+            iterate_ast(node, lambda);
+        }
+        SECTION("multi, single") {
+            auto node = multi_order_by(order_by(&User::id));
+            expected.push_back(typeid(&User::id));
+            iterate_ast(node, lambda);
+        }
+        SECTION("multi, several") {
+            auto node = multi_order_by(order_by(&User::id), order_by(&User::name));
+            expected.push_back(typeid(&User::id));
+            expected.push_back(typeid(&User::name));
+            iterate_ast(node, lambda);
+        }
         SECTION("sole column alias") {
             auto node = order_by(get<colalias_a>());
             iterate_ast(node, lambda);
@@ -219,9 +291,26 @@ TEST_CASE("ast_iterator") {
         auto node = into<User>();
         iterate_ast(node, lambda);
     }
-    SECTION("match") {
-        auto node = match<User>(std::string("Plazma"));
-        expected.push_back(typeid(std::string));
+    SECTION("match using explicit template parameter") {
+        constexpr auto node = match<User>("Plazma");
+        expected.push_back(typeid(const char*));
+        iterate_ast(node, lambda);
+    }
+#ifdef SQLITE_ORM_FTS5_SUPPORTED
+    SECTION("match any column") {
+        constexpr auto node = match(user_table->*&fts5::hidden::any, "Plazma");
+        expected.push_back(typeid(const char*));
+        iterate_ast(node, lambda);
+    }
+    SECTION("match any column, rebound") {
+        constexpr auto node = match(user_hidden::any_field, "Claude");
+        expected.push_back(typeid(const char*));
+        iterate_ast(node, lambda);
+    }
+#endif
+    SECTION("match specific column") {
+        constexpr auto node = match(&User::name, "Claude");
+        expected.push_back(typeid(const char*));
         iterate_ast(node, lambda);
     }
     SECTION("replace") {
@@ -272,7 +361,7 @@ TEST_CASE("ast_iterator") {
             iterate_ast(node, lambda);
         }
     }
-    SECTION("function_call") {
+    SECTION("app_function_call") {
         struct Func {
             static const char* name();
             bool operator()(int value) const {
@@ -307,26 +396,26 @@ TEST_CASE("ast_iterator") {
     SECTION("aliased regular column") {
         using als = alias_z<User>;
         auto expression = alias_column<als>(&User::id);
-        expected.push_back(typeid(alias_column_t<alias_z<User>, decltype(&User::id)>));
+        expected.push_back(typeid(alias_qualified_column_t<alias_z<User>, decltype(&User::id)>));
         iterate_ast(expression, lambda);
     }
     SECTION("aliased regular column pointer") {
         using als = alias_z<User>;
         auto expression = alias_column<als>(column<User>(&User::id));
-        expected.push_back(typeid(alias_column_t<alias_z<User>, column_pointer<User, decltype(&User::id)>>));
+        expected.push_back(typeid(alias_qualified_column_t<alias_z<User>, column_pointer<User, decltype(&User::id)>>));
         iterate_ast(expression, lambda);
     }
 #ifdef SQLITE_ORM_WITH_CPP20_ALIASES
     SECTION("aliased regular column 2") {
         constexpr auto z_alias = "z"_alias.for_<User>();
         auto expression = z_alias->*&User::id;
-        expected.push_back(typeid(alias_column_t<alias_z<User>, decltype(&User::id)>));
+        expected.push_back(typeid(alias_qualified_column_t<alias_z<User>, decltype(&User::id)>));
         iterate_ast(expression, lambda);
     }
     SECTION("aliased regular column pointer 2") {
         constexpr auto z_alias = "z"_alias.for_<User>();
         auto expression = z_alias->*column<User>(&User::id);
-        expected.push_back(typeid(alias_column_t<alias_z<User>, column_pointer<User, decltype(&User::id)>>));
+        expected.push_back(typeid(alias_qualified_column_t<alias_z<User>, column_pointer<User, decltype(&User::id)>>));
         iterate_ast(expression, lambda);
     }
 #endif
@@ -379,7 +468,8 @@ TEST_CASE("ast_iterator") {
         using cte_1 = decltype("1"_cte);
         constexpr auto z_alias = "z"_alias.for_<c>();
         auto expression = z_alias->*&User::id;
-        expected.push_back(typeid(alias_column_t<alias_z<cte_1>, column_pointer<cte_1, decltype(&User::id)>>));
+        expected.push_back(
+            typeid(alias_qualified_column_t<alias_z<cte_1>, column_pointer<cte_1, decltype(&User::id)>>));
         iterate_ast(expression, lambda);
     }
     SECTION("aliased CTE column alias") {
@@ -388,18 +478,58 @@ TEST_CASE("ast_iterator") {
         constexpr auto z_alias = "z"_alias.for_<c>();
         auto expression = z_alias->*1_colalias;
         expected.push_back(
-            typeid(alias_column_t<alias_z<cte_1>, column_pointer<cte_1, alias_holder<column_alias<'1'>>>>));
+            typeid(alias_qualified_column_t<alias_z<cte_1>, column_pointer<cte_1, alias_holder<column_alias<'1'>>>>));
         iterate_ast(expression, lambda);
     }
 #endif
 #endif
-    SECTION("highlight") {
+#ifdef SQLITE_ORM_FTS5_SUPPORTED
+    SECTION("highlight using explicit template parameter") {
         auto expression = highlight<User>(0, std::string("<b>"), std::string("</b>"));
-        expected.push_back(typeid(expression));
+        expected.push_back(typeid(user_table->*&fts5::hidden::any));
         expected.push_back(typeid(int));
         expected.push_back(typeid(std::string));
         expected.push_back(typeid(std::string));
         iterate_ast(expression, lambda);
     }
+    SECTION("highlight using the any column") {
+        auto expression = highlight(user_table->*&fts5::hidden::any, 0, std::string("<b>"), std::string("</b>"));
+        expected.push_back(typeid(user_table->*&fts5::hidden::any));
+        expected.push_back(typeid(int));
+        expected.push_back(typeid(std::string));
+        expected.push_back(typeid(std::string));
+        iterate_ast(expression, lambda);
+    }
+    SECTION("highlight using the any column, rebound") {
+        auto expression = highlight(user_hidden::any_field, 0, std::string("<b>"), std::string("</b>"));
+        expected.push_back(typeid(user_hidden::any_field));
+        expected.push_back(typeid(int));
+        expected.push_back(typeid(std::string));
+        expected.push_back(typeid(std::string));
+        iterate_ast(expression, lambda);
+    }
+#ifdef SQLITE_ORM_CPP_EXPLICIT_GENERIC_LAMBDA_SUPPORTED
+    SECTION("node expressions") {
+        struct Func {
+            static const char* name();
+            const std::string& operator()(const std::string& value) const;
+        };
+        auto expression1 = func<Func>(&User::name);
+        auto expression2 = is_equal("", "").collate("");
+        auto expression3 = highlight<User>(0, std::string("<b>"), std::string("</b>"));
+        expected.assign({typeid(internal::udf_holder<Func>), typeid(internal::named_collate_base), typeid(User)});
+        iterate_ast(expression1, nodeLambda);
+        iterate_ast(expression2, nodeLambda);
+        iterate_ast(expression3, nodeLambda);
+    }
+#endif
+#endif
+#ifdef SQLITE_ORM_DBSTAT_SUPPORTED
+    SECTION("table-valued") {
+        auto expression = from(dbstat_table("main"));
+        expected.push_back(typeid(const char*));
+        iterate_ast(expression, lambda);
+    }
+#endif
     REQUIRE(typeIndexes == expected);
 }

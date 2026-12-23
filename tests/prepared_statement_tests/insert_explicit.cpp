@@ -1,5 +1,6 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
+#include "../catch_matchers.h"
 
 #include "prepared_common.h"
 
@@ -8,8 +9,12 @@ using namespace sqlite_orm;
 
 TEST_CASE("Prepared insert explicit") {
     using namespace PreparedStatementTests;
-    using Catch::Matchers::ContainsSubstring;
     using Catch::Matchers::UnorderedEquals;
+#if SQLITE_VERSION_NUMBER >= 3037002
+    const ErrorCodeExceptionMatcher primaryKeyExceptionMatcher(sqlite_errc(SQLITE_CONSTRAINT_PRIMARYKEY));
+#else
+    const ErrorCodeExceptionMatcher primaryKeyExceptionMatcher(sqlite_errc(SQLITE_CONSTRAINT));
+#endif
 
     const int defaultVisitTime = 50;
 
@@ -36,8 +41,8 @@ TEST_CASE("Prepared insert explicit") {
     storage.replace(User{2, "Shy'm"});
     storage.replace(User{3, "Maître Gims"});
 
-    storage.replace(UserAndVisit{2, 1, "Glad you came"});
-    storage.replace(UserAndVisit{3, 1, "Shine on"});
+    storage.insert(UserAndVisit{2, 1, "Glad you came"});
+    storage.insert(UserAndVisit{3, 1, "Shine on"});
 
     SECTION("user two columns") {
         User user{5, "Eminem"};
@@ -68,7 +73,7 @@ TEST_CASE("Prepared insert explicit") {
             {
                 user.id = 6;
                 user.name = "Nate Dogg";
-                REQUIRE_THROWS_WITH(storage.execute(statement), ContainsSubstring("constraint failed"));
+                REQUIRE_THROWS_MATCHES(storage.execute(statement), std::system_error, primaryKeyExceptionMatcher);
 
                 get<0>(statement) = user;
                 auto insertedId = storage.execute(statement);
@@ -102,7 +107,7 @@ TEST_CASE("Prepared insert explicit") {
             REQUIRE(insertedVisit.time == defaultVisitTime);
         }
         {
-            Visit visit{-1, 2, defaultVisitTime + 2};
+            Visit visit{0, 2, defaultVisitTime + 2};
             auto statement = storage.prepare(insert(visit, columns(&Visit::userId)));
             auto insertedId = storage.execute(statement);
             REQUIRE(insertedId == 3);

@@ -1,7 +1,8 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 
-#if SQLITE_VERSION_NUMBER >= 3009000
+#ifdef SQLITE_ORM_FTS5_SUPPORTED
 using namespace sqlite_orm;
 
 TEST_CASE("statement_serializer prefix") {
@@ -10,17 +11,17 @@ TEST_CASE("statement_serializer prefix") {
     std::string value;
     std::string expected;
     SECTION("2") {
-        auto node = prefix(2);
+        constexpr auto node = prefix(2);
         value = serialize(node, context);
         expected = "prefix=2";
     }
     SECTION("3") {
-        auto node = prefix(3);
+        constexpr auto node = prefix(3);
         value = serialize(node, context);
         expected = "prefix=3";
     }
     SECTION("2 3") {
-        auto node = prefix("2 3");
+        constexpr auto node = prefix("2 3");
         value = serialize(node, context);
         expected = "prefix='2 3'";
     }

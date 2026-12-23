@@ -3,17 +3,16 @@
  */
 
 #include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 #if (SQLITE_VERSION_NUMBER >= 3008003) && defined(SQLITE_ORM_WITH_CTE)
 #define ENABLE_THIS_EXAMPLE
 #endif
 
 #ifdef ENABLE_THIS_EXAMPLE
-#ifdef SQLITE_ORM_OPTIONAL_SUPPORTED
-#include <optional>
-#endif
-#include <tuple>
+#include <iomanip>  // std::hex, std::setw, std::setfill
 #include <iostream>
-#include <iomanip>
+#include <optional>
+#include <tuple>
 #ifdef SQLITE_ORM_WITH_CPP20_ALIASES
 #include <ctime>
 #endif
@@ -21,9 +20,7 @@
 using std::cout;
 using std::endl;
 using std::make_tuple;
-#ifdef SQLITE_ORM_OPTIONAL_SUPPORTED
 using std::nullopt;
-#endif
 using std::string;
 using std::system_error;
 using namespace sqlite_orm;
@@ -123,7 +120,6 @@ void all_integers_between(int from, int end) {
 }
 
 void supervisor_chain() {
-#ifdef SQLITE_ORM_OPTIONAL_SUPPORTED
     //CREATE TABLE org(
     //    name TEXT PRIMARY KEY,
     //    boss TEXT REFERENCES org
@@ -191,11 +187,9 @@ void supervisor_chain() {
         cout << endl;
     }
     cout << endl;
-#endif
 }
 
 void works_for_alice() {
-#ifdef SQLITE_ORM_OPTIONAL_SUPPORTED
     //CREATE TABLE org(
     //  name TEXT PRIMARY KEY,
     //  boss TEXT REFERENCES org,
@@ -269,11 +263,9 @@ void works_for_alice() {
         cout << "Average height of Alice's team: " << results.at(0) << endl;
     }
     cout << endl;
-#endif
 }
 
 void family_tree() {
-#ifdef SQLITE_ORM_OPTIONAL_SUPPORTED
     //CREATE TABLE family(
     //    name TEXT PRIMARY KEY,
     //    mom TEXT REFERENCES family,
@@ -391,11 +383,9 @@ void family_tree() {
         cout << name << '\n';
     }
     cout << endl;
-#endif
 }
 
 void depth_or_breadth_first() {
-#ifdef SQLITE_ORM_OPTIONAL_SUPPORTED
     //CREATE TABLE org(
     //    name TEXT PRIMARY KEY,
     //    boss TEXT REFERENCES org
@@ -521,12 +511,11 @@ void depth_or_breadth_first() {
         }
     }
     cout << endl;
-#endif
 }
 
 void select_from_subselect() {
     struct Employee {
-        int m_empno;
+        int64 m_empno;
         std::string m_ename;
         double m_salary;
         std::optional<double> m_commission;
@@ -622,8 +611,8 @@ void apfelmaennchen() {
                                              m->*x * m->*x - m->*y * m->*y + m->*cx,
                                              2.0 * m->*x * m->*y + m->*cy),
                                      where((m->*x * m->*x + m->*y * m->*y) < 4.0 && m->*iter < 28)))),
-            m2(iter, cx, cy).as(select(columns(max<>(m->*iter), m->*cx, m->*cy), group_by(m->*cx, m->*cy))),
-            a(t).as(select(group_concat(substr(" .+*#", 1 + min<>(m2->*iter / 7.0, 4.0), 1), ""), group_by(m2->*cy)))),
+            m2(iter, cx, cy).as(select(columns(max(m->*iter), m->*cx, m->*cy), group_by(m->*cx, m->*cy))),
+            a(t).as(select(group_concat(substr(" .+*#", 1 + min(m2->*iter / 7.0, 4.0), 1), ""), group_by(m2->*cy)))),
         select(group_concat(rtrim(a->*t), "\n")));
 #else
     using cte_xaxis = decltype(1_ctealias);

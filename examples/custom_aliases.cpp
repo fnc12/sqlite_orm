@@ -3,10 +3,11 @@
  */
 
 #include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 
-#include <cassert>
-#include <string>
+#include <assert.h>
 #include <iostream>
+#include <string>
 
 using std::cout;
 using std::endl;
@@ -17,23 +18,12 @@ struct Employee {
     int age = 0;
     std::string address;
     float salary = 0;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-    Employee() {}
-    Employee(int id, std::string name, int age, std::string address, float salary) :
-        id{id}, name{std::move(name)}, age{age}, address{std::move(address)}, salary{salary} {}
-#endif
 };
 
 struct Department {
     int id = 0;
     std::string dept;
     int empId = 0;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-    Department() {}
-    Department(int id, std::string dept, int empId) : id{id}, dept{std::move(dept)}, empId{empId} {}
-#endif
 };
 
 using namespace sqlite_orm;

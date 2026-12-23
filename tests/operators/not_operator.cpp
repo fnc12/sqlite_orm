@@ -1,16 +1,11 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
 
 using namespace sqlite_orm;
 
 TEST_CASE("Not operator") {
     struct Object {
         int id = 0;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        Object() = default;
-        Object(int id) : id{id} {}
-#endif
     };
 
     auto storage = make_storage("", make_table("objects", make_column("id", &Object::id, primary_key())));
@@ -65,6 +60,16 @@ TEST_CASE("Not operator") {
     SECTION("glob") {
         rows = storage.select(&Object::id, where(not like(cast<std::string>(&Object::id), "3")));
         expected.push_back(2);
+    }
+    SECTION("quoted value") {
+        //  NOT ? with 0 bound selects every row; were the quoted value left unbound, NOT NULL would select none
+        rows = storage.select(&Object::id, where(not c(0)));
+        expected.push_back(2);
+        expected.push_back(3);
+    }
+    SECTION("quoted operand of a named comparison") {
+        rows = storage.select(&Object::id, where(not less_or_equal(c(&Object::id), c(2))));
+        expected.push_back(3);
     }
     SECTION("exists") {
         rows = storage.select(&Object::id, where(not exists(select(&Object::id, where(is_equal(&Object::id, 2))))));

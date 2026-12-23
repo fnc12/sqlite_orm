@@ -1,20 +1,28 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
+
+#include <ctime>  //  std::time_t
+#include <optional>  //  std::optional
 
 using namespace sqlite_orm;
 
 namespace {
     struct Employee {
-        int id;
+        int64 id = 0;
         std::string name;
-        int age;
+        int age = 0;
         std::string address;  //  optional
         double salary;  //  optional
 
+#ifdef SQLITE_ORM_CPP_DEFAULT_COMPARISONS_SUPPORTED
+        bool operator==(const Employee&) const = default;
+#else
         bool operator==(const Employee& other) const {
             return this->id == other.id && this->name == other.name && this->age == other.age &&
                    this->address == other.address && this->salary == other.salary;
         }
+#endif
     };
 }
 TEST_CASE("select constraints") {
@@ -30,13 +38,13 @@ TEST_CASE("select constraints") {
     storage.sync_schema();
 
     //  create employees..
-    Employee paul{-1, "Paul", 32, "California", 20000.0};
-    Employee allen{-1, "Allen", 25, "Texas", 15000.0};
-    Employee teddy{-1, "Teddy", 23, "Norway", 20000.0};
-    Employee mark{-1, "Mark", 25, "Rich-Mond", 65000.0};
-    Employee david{-1, "David", 27, "Texas", 85000.0};
-    Employee kim{-1, "Kim", 22, "South-Hall", 45000.0};
-    Employee james{-1, "James", 24, "Houston", 10000.0};
+    Employee paul{0, "Paul", 32, "California", 20000.0};
+    Employee allen{0, "Allen", 25, "Texas", 15000.0};
+    Employee teddy{0, "Teddy", 23, "Norway", 20000.0};
+    Employee mark{0, "Mark", 25, "Rich-Mond", 65000.0};
+    Employee david{0, "David", 27, "Texas", 85000.0};
+    Employee kim{0, "Kim", 22, "South-Hall", 45000.0};
+    Employee james{0, "James", 24, "Houston", 10000.0};
 
     //  insert employees. `insert` function returns id of inserted object..
     paul.id = storage.insert(paul);
@@ -51,7 +59,7 @@ TEST_CASE("select constraints") {
         SECTION("asterisk") {
             auto allEmployeesTuples = storage.select(asterisk<Employee>());
 
-            std::vector<std::tuple<int, std::string, int, std::string, double>> expected;
+            std::vector<std::tuple<int64, std::string, int, std::string, double>> expected;
 
             expected.push_back(std::make_tuple(paul.id, "Paul", 32, "California", 20000.0));
             expected.push_back(std::make_tuple(allen.id, "Allen", 25, "Texas", 15000.0));
@@ -69,9 +77,9 @@ TEST_CASE("select constraints") {
         }
     }
     SECTION("distinct") {
-        storage.insert(Employee{-1, "Paul", 24, "Houston", 20000.0});
-        storage.insert(Employee{-1, "James", 44, "Norway", 5000.0});
-        storage.insert(Employee{-1, "James", 45, "Texas", 5000.0});
+        storage.insert(Employee{0, "Paul", 24, "Houston", 20000.0});
+        storage.insert(Employee{0, "James", 44, "Norway", 5000.0});
+        storage.insert(Employee{0, "James", 45, "Texas", 5000.0});
 
         std::vector<std::string> names;
         decltype(names) expected;
@@ -112,7 +120,6 @@ TEST_CASE("select constraints") {
         }
         REQUIRE_THAT(names, UnorderedEquals(expected));
     }
-#ifdef SQLITE_ORM_OPTIONAL_SUPPORTED
     SECTION("as_optional") {
         SECTION("prepared statements bindings") {
             auto statement = storage.prepare(select(as_optional(5)));
@@ -211,29 +218,18 @@ TEST_CASE("select constraints") {
         }
 #endif
     }
-#endif  //  SQLITE_ORM_OPTIONAL_SUPPORTED
 }
 
 namespace {
     struct User1 {
         int id = 0;
         std::string name;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        User1() = default;
-        User1(int id, std::string name) : id{id}, name{std::move(name)} {}
-#endif
     };
 
     struct Visit1 {
         int id = 0;
         int userId = 0;
-        time_t time = 0;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        Visit1() = default;
-        Visit1(int id, int userId, time_t time) : id{id}, userId{userId}, time{time} {}
-#endif
+        std::time_t time = 0;
     };
 }
 #if SQLITE_VERSION_NUMBER >= 3006019
@@ -266,28 +262,16 @@ TEST_CASE("Exists") {
 
 namespace {
     struct User2 {
-        int id = 0;
+        int64 id = 0;
         std::string firstName;
         std::string lastName;
         std::string country;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        User2() = default;
-        User2(int id, std::string firstName, std::string lastName, std::string country) :
-            id{id}, firstName{std::move(firstName)}, lastName{std::move(lastName)}, country{country} {}
-#endif
     };
 
     struct Track2 {
-        int id = 0;
+        int64 id = 0;
         std::string name;
         long milliseconds = 0;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        Track2() = default;
-        Track2(int id, std::string name, long milliseconds) :
-            id{id}, name{std::move(name)}, milliseconds{milliseconds} {}
-#endif
     };
 
 }
@@ -322,7 +306,7 @@ TEST_CASE("Case") {
             columns(case_<std::string>(&User2::country).when("USA", then("Dosmetic")).else_("Foreign").end()),
             multi_order_by(order_by(&User2::lastName), order_by(&User2::firstName)));
         auto verifyRows = [&storage](auto& rows) {
-            REQUIRE(rows.size() == storage.count<User2>());
+            REQUIRE(rows.size() == static_cast<unsigned int>(storage.count<User2>()));
             REQUIRE(std::get<0>(rows[0]) == "Foreign");
             REQUIRE(std::get<0>(rows[1]) == "Foreign");
             REQUIRE(std::get<0>(rows[2]) == "Dosmetic");
@@ -353,7 +337,7 @@ TEST_CASE("Case") {
                 .end(),
             order_by(&Track2::name));
         auto verifyRows = [&storage](auto& rows) {
-            REQUIRE(rows.size() == storage.count<Track2>());
+            REQUIRE(rows.size() == static_cast<size_t>(storage.count<Track2>()));
             REQUIRE(rows[0] == "long");
             REQUIRE(rows[1] == "medium");
             REQUIRE(rows[2] == "long");
@@ -379,11 +363,6 @@ namespace {
         int id = 0;
         int age = 0;
         std::string name;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        User3() = default;
-        User3(int id, int age, std::string name) : id{id}, age{age}, name{std::move(name)} {}
-#endif
     };
 
 }
@@ -423,14 +402,13 @@ namespace {
         int id = 0;
         std::string firstName;
 
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        User4() = default;
-        User4(int id, std::string firstName) : id{id}, firstName{std::move(firstName)} {}
-#endif
-
+#ifdef SQLITE_ORM_CPP_DEFAULT_COMPARISONS_SUPPORTED
+        bool operator==(const User4&) const = default;
+#else
         bool operator==(const User4& user) const {
             return this->id == user.id && this->firstName == user.firstName;
         }
+#endif
     };
 }
 TEST_CASE("collate") {
@@ -458,12 +436,6 @@ namespace {
         std::string firstName;
         std::string lastName;
         long registerTime = 0;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        User5() = default;
-        User5(int id, std::string firstName, std::string lastName, long registerTime) :
-            id{id}, firstName{std::move(firstName)}, lastName{std::move(lastName)}, registerTime{registerTime} {}
-#endif
     };
 
 }
@@ -587,3 +559,45 @@ TEST_CASE("rows") {
     decltype(rows) expected{true};
     REQUIRE(rows == expected);
 }
+
+#if SQLITE_VERSION_NUMBER >= 3030000
+TEST_CASE("order by null placement") {
+    struct Player {
+        int id = 0;
+        std::optional<int> score;
+    };
+    auto storage = make_storage(
+        {},
+        make_table("players", make_column("id", &Player::id, primary_key()), make_column("score", &Player::score)));
+    storage.sync_schema();
+    storage.replace(Player{1, 10});
+    storage.replace(Player{2, std::nullopt});
+    storage.replace(Player{3, 20});
+
+    std::vector<int> rows;
+    decltype(rows) expected;
+    SECTION("ascending puts NULLs first by default") {
+        rows = storage.select(&Player::id, order_by(&Player::score).asc());
+        expected = {2, 1, 3};
+    }
+    SECTION("ascending with NULLS LAST") {
+        rows = storage.select(&Player::id, order_by(&Player::score).asc().nulls_last());
+        expected = {1, 3, 2};
+    }
+    SECTION("descending puts NULLs last by default") {
+        rows = storage.select(&Player::id, order_by(&Player::score).desc());
+        expected = {3, 1, 2};
+    }
+    SECTION("descending with NULLS FIRST") {
+        rows = storage.select(&Player::id, order_by(&Player::score).desc().nulls_first());
+        expected = {2, 3, 1};
+    }
+    SECTION("dynamic order by with NULLS LAST") {
+        auto orderBy = dynamic_order_by(storage);
+        orderBy.push_back(order_by(&Player::score).desc().nulls_last());
+        rows = storage.select(&Player::id, orderBy);
+        expected = {3, 1, 2};
+    }
+    REQUIRE(rows == expected);
+}
+#endif

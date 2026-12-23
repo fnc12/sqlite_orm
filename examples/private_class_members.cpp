@@ -8,9 +8,9 @@
  *  setter: `void O::*(F)`
  */
 
-#include <sqlite_orm/sqlite_orm.h>
+#include <assert.h>
 #include <iostream>
-#include <cassert>
+#include <sqlite_orm/sqlite_orm.h>
 
 using std::cout;
 using std::endl;

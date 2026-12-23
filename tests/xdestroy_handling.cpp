@@ -1,6 +1,7 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
 #include <memory>  // std::default_delete
+#include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 #include <stdlib.h>  // free()
 
 using namespace sqlite_orm;
@@ -8,9 +9,9 @@ using std::default_delete;
 using std::unique_ptr;
 
 // Wrap std::default_delete in a function
-#ifndef SQLITE_ORM_BROKEN_VARIADIC_PACK_EXPANSION
+#ifndef SQLITE_ORM_INTERNAL_BROKEN_VARIADIC_PACK_EXPANSION
 template<typename T>
-void delete_default(mpl::conditional_t<std::is_array<T>::value, std::decay_t<T>, T*> o) noexcept(
+void delete_default(mpl::ternary_t<std::is_array<T>, std::decay_t<T>, T*> o) noexcept(
     noexcept(std::default_delete<T>{}(o))) {
     std::default_delete<T>{}(o);
 }
@@ -20,11 +21,13 @@ template<typename T>
 using delete_default_t = std::integral_constant<decltype(&delete_default<T>), delete_default<T>>;
 // Integral function constant variable for default deletion
 template<typename T>
-SQLITE_ORM_INLINE_VAR constexpr delete_default_t<T> delete_default_f{};
+inline constexpr delete_default_t<T> delete_default_f{};
 #endif
 
+#ifndef SQLITE_ORM_COMPILER_CLANG_MSVC
 using free_t = std::integral_constant<decltype(&free), free>;
-SQLITE_ORM_INLINE_VAR constexpr free_t free_f{};
+inline constexpr free_t free_f{};
+#endif
 
 TEST_CASE("obtain_xdestroy_for") {
 
@@ -52,8 +55,8 @@ TEST_CASE("obtain_xdestroy_for") {
 
     {
         constexpr int* int_nullptr = nullptr;
-#if !defined(SQLITE_ORM_BROKEN_VARIADIC_PACK_EXPANSION) ||                                                             \
-    (__cpp_constexpr >= 201907L)  //  Trivial default initialization in constexpr functions
+#if !defined(SQLITE_ORM_INTERNAL_BROKEN_VARIADIC_PACK_EXPANSION) ||                                                    \
+    defined(SQLITE_ORM_CPP_TRIVIAL_DEFAULTINIT_SUPPORTED)
         constexpr const int* const_int_nullptr = nullptr;
 #endif
 
@@ -62,6 +65,7 @@ TEST_CASE("obtain_xdestroy_for") {
         STATIC_REQUIRE(xDestroy1 == nullptr);
         REQUIRE(xDestroy1 == nullptr);
 
+#ifndef SQLITE_ORM_COMPILER_CLANG_MSVC
         // free(int*)
         constexpr xdestroy_fn_t xDestroy2 = obtain_xdestroy_for(free, int_nullptr);
         STATIC_REQUIRE(xDestroy2 == &free);
@@ -71,21 +75,13 @@ TEST_CASE("obtain_xdestroy_for") {
         constexpr xdestroy_fn_t xDestroy3 = obtain_xdestroy_for(free_f, int_nullptr);
         STATIC_REQUIRE(xDestroy3 == &free);
         REQUIRE(xDestroy3 == &free);
+#endif
 
-#if __cpp_constexpr >= 201603L  //  constexpr lambda
         // [](void* p){}
         constexpr auto lambda4_1 = [](void*) {};
         constexpr xdestroy_fn_t xDestroy4_1 = obtain_xdestroy_for(lambda4_1, int_nullptr);
         STATIC_REQUIRE(xDestroy4_1 == lambda4_1);
         REQUIRE(xDestroy4_1 == lambda4_1);
-#else
-#if !defined(_MSC_VER) || (_MSC_VER >= 1914)  //  conversion of lambda closure to function pointer using `+`
-        // [](void* p){}
-        auto lambda4_1 = [](void*) {};
-        xdestroy_fn_t xDestroy4_1 = obtain_xdestroy_for(lambda4_1, int_nullptr);
-        REQUIRE(xDestroy4_1 == lambda4_1);
-#endif
-#endif
 
         // [](int* p) { delete p; }
 #if __cplusplus >= 202002L  //  default-constructible non-capturing lambdas
@@ -103,7 +99,7 @@ TEST_CASE("obtain_xdestroy_for") {
         STATIC_REQUIRE(xDestroy5 == &xdestroy_proxy<default_delete<int>, int>);
         REQUIRE((xDestroy5 == &xdestroy_proxy<default_delete<int>, int>));
 
-#ifndef SQLITE_ORM_BROKEN_VARIADIC_PACK_EXPANSION
+#ifndef SQLITE_ORM_INTERNAL_BROKEN_VARIADIC_PACK_EXPANSION
         // delete_default_f<int>(int*)
         constexpr xdestroy_fn_t xDestroy6 = obtain_xdestroy_for(delete_default_f<int>, int_nullptr);
         STATIC_REQUIRE(xDestroy6 == &xdestroy_proxy<delete_default_t<int>, int>);
@@ -115,7 +111,8 @@ TEST_CASE("obtain_xdestroy_for") {
         REQUIRE((xDestroy7 == &xdestroy_proxy<delete_default_t<int>, const int>));
 #endif
 
-#if __cpp_constexpr >= 201907L  //  Trivial default initialization in constexpr functions
+#ifdef SQLITE_ORM_CPP_TRIVIAL_DEFAULTINIT_SUPPORTED
+#ifndef SQLITE_ORM_COMPILER_CLANG_MSVC
         // xdestroy_holder{ free }(int*)
         constexpr xdestroy_fn_t xDestroy8 = obtain_xdestroy_for(xdestroy_holder{free}, int_nullptr);
         STATIC_REQUIRE(xDestroy8 == &free);
@@ -130,6 +127,7 @@ TEST_CASE("obtain_xdestroy_for") {
         constexpr xdestroy_fn_t xDestroy10 = obtain_xdestroy_for(xdestroy_holder{nullptr}, const_int_nullptr);
         STATIC_REQUIRE(xDestroy10 == nullptr);
         REQUIRE(xDestroy10 == nullptr);
+#endif
 #endif
 
         // expressions that do not work

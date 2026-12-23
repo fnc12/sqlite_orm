@@ -1,5 +1,7 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
+#include "../catch_matchers.h"
 
 using namespace sqlite_orm;
 
@@ -34,7 +36,11 @@ TEST_CASE("index") {
         auto storage = make_storage({}, make_index("name_index", indexed_column(&User::name)), table);
         REQUIRE_NOTHROW(storage.sync_schema());
     }
-#ifdef SQLITE_ENABLE_JSON1
+    SECTION("unique expression") {
+        auto storage = make_storage({}, make_unique_index<User>("name_index", lower(&User::name)), table);
+        REQUIRE_NOTHROW(storage.sync_schema());
+    }
+#ifdef SQLITE_ORM_JSON_SUPPORTED
     SECTION("json implicit") {
         auto storage =
             make_storage({}, make_index<User>("name_index", json_extract<bool>(&User::name, "$.field")), table);
@@ -47,7 +53,7 @@ TEST_CASE("index") {
                          table);
         REQUIRE_NOTHROW(storage.sync_schema());
     }
-#endif  //   SQLITE_ENABLE_JSON1
+#endif  //   SQLITE_ORM_JSON_SUPPORTED
     SECTION("collate") {
         auto storage = make_storage({}, make_index("name_index", indexed_column(&User::name).collate("binary")), table);
         REQUIRE_NOTHROW(storage.sync_schema());
@@ -64,9 +70,12 @@ TEST_CASE("index") {
     }
 }
 
-#ifdef SQLITE_ORM_OPTIONAL_SUPPORTED
 TEST_CASE("filtered index") {
-    using Catch::Matchers::ContainsSubstring;
+#if SQLITE_VERSION_NUMBER >= 3037002
+    const ErrorCodeExceptionMatcher uniqueExceptionMatcher(sqlite_errc(SQLITE_CONSTRAINT_UNIQUE));
+#else
+    const ErrorCodeExceptionMatcher uniqueExceptionMatcher(sqlite_errc(SQLITE_CONSTRAINT));
+#endif
 
     struct Test {
         std::optional<int> field1 = 0;
@@ -80,7 +89,7 @@ TEST_CASE("filtered index") {
         REQUIRE_NOTHROW(storage.sync_schema());
 
         storage.insert(Test{1, std::nullopt});
-        REQUIRE_THROWS_WITH(storage.insert(Test{1, std::nullopt}), ContainsSubstring("constraint failed"));
+        REQUIRE_THROWS_MATCHES(storage.insert(Test{1, std::nullopt}), std::system_error, uniqueExceptionMatcher);
     }
     SECTION("2") {
         auto storage = make_storage(
@@ -90,7 +99,6 @@ TEST_CASE("filtered index") {
         REQUIRE_NOTHROW(storage.sync_schema());
     }
 }
-#endif  //  SQLITE_ORM_OPTIONAL_SUPPORTED
 
 TEST_CASE("Escaped index name") {
     struct User {
@@ -106,11 +114,6 @@ TEST_CASE("Compound index") {
     struct User {
         int id = 0;
         std::string name;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        User() = default;
-        User(int id, std::string name) : id{id}, name{std::move(name)} {}
-#endif
     };
     auto table = make_table("users", make_column("id", &User::id), make_column("name", &User::name));
 
@@ -124,7 +127,7 @@ TEST_CASE("Compound index") {
     auto index =
         make_index("idx_users_id_and_name", indexed_column(&User::id).asc(), indexed_column(&User::name).asc());
     value = internal::serialize(index, context);
-    expected = R"(CREATE INDEX IF NOT EXISTS "idx_users_id_and_name" ON "users" ("id" ASC, "name" ASC))";
+    expected = R"(CREATE INDEX "idx_users_id_and_name" ON "users" ("id" ASC, "name" ASC))";
     REQUIRE(value == expected);
     auto storage = make_storage("compound_index.sqlite", index, table);
     REQUIRE_NOTHROW(storage.sync_schema());

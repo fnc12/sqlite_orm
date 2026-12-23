@@ -1,6 +1,8 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
 
+#include <cstdint>  //  std::uint8_t
+#include <ctime>  //  std::time_t, std::time
 #include <type_traits>  //  std::is_same
 
 #include "../static_tests/static_tests_storage_traits.h"
@@ -22,8 +24,8 @@ TEST_CASE("Foreign key") {
         int id;
         std::unique_ptr<int> location;
         std::unique_ptr<int> user;
-        int visited_at;
-        uint8_t mark;
+        std::time_t visited_at;
+        std::uint8_t mark;
     };
 
     //  this case didn't compile on linux until `typedef constraints_type` was added to `foreign_key_t`
@@ -45,8 +47,8 @@ TEST_CASE("Foreign key") {
         using namespace sqlite_orm::internal::storage_traits;
 
         using Storage = decltype(storage);
-        STATIC_REQUIRE(storage_foreign_keys_count<Storage, Location>::value == 1);
-        STATIC_REQUIRE(storage_foreign_keys_count<Storage, Visit>::value == 0);
+        STATIC_REQUIRE(storage_foreign_keys_target_count<Storage::db_objects_type, Location>() == 1);
+        STATIC_REQUIRE(storage_foreign_keys_target_count<Storage::db_objects_type, Visit>() == 0);
 
         using LocationFks = storage_fk_references<Storage, Location>::type;
         STATIC_REQUIRE(std::is_same<LocationFks, std::tuple<Visit>>::value);
@@ -56,8 +58,8 @@ TEST_CASE("Foreign key") {
     }
     storage.sync_schema();
 
-    int fromDate = int(std::time(nullptr));
-    int toDate = int(std::time(nullptr));
+    std::time_t fromDate = std::time(nullptr);
+    std::time_t toDate = std::time(nullptr);
     int toDistance = 100;
     auto id = 10;
     storage.select(columns(&Visit::mark, &Visit::visited_at, &Location::place),
@@ -75,7 +77,7 @@ TEST_CASE("Foreign key 2") {
         test1() {};
 
         // Variables
-        int id;
+        int64 id;
         std::string val1;
         std::string val2;
     };
@@ -86,8 +88,8 @@ TEST_CASE("Foreign key 2") {
         test2() {};
 
         // Variables
-        int id;
-        int fk_id;
+        int64 id;
+        int64 fk_id;
         std::string val1;
         std::string val2;
     };
@@ -131,7 +133,7 @@ TEST_CASE("Foreign key 2") {
 
 TEST_CASE("Foreign key with inheritance") {
     struct Person {
-        int id;
+        int64 id;
         std::string name;
         int age;
     };
@@ -155,9 +157,9 @@ TEST_CASE("Foreign key with inheritance") {
 
     // Define Classroom class referencing Teacher and Student
     struct Classroom {
-        int id;
-        int teacher_id;  // Foreign key referencing Teacher
-        int student_id;  // Foreign key referencing Student
+        int64 id;
+        int64 teacher_id;  // Foreign key referencing Teacher
+        int64 student_id;  // Foreign key referencing Student
         std::string room_name;
     };
 
@@ -207,5 +209,50 @@ TEST_CASE("Foreign key with inheritance") {
     // Create and insert a Classroom record with foreign keys
     Classroom classroom = {0, teacher_id, student_id, "Room A"};
     storage.insert(classroom);
+}
+
+TEST_CASE("deferrable foreign key") {
+    struct Parent {
+        int id = 0;
+    };
+    struct Child {
+        int id = 0;
+        int parentId = 0;
+    };
+    auto parentTable = make_table("parents", make_column("id", &Parent::id, primary_key()));
+
+    SECTION("initially deferred defers the check to the commit") {
+        auto storage =
+            make_storage({},
+                         parentTable,
+                         make_table("children",
+                                    make_column("id", &Child::id, primary_key()),
+                                    make_column("parent_id", &Child::parentId),
+                                    foreign_key(&Child::parentId).references(&Parent::id).initially_deferred()));
+        storage.sync_schema();
+
+        //  the deferrable clause must survive a schema roundtrip untouched
+        auto simulated = storage.sync_schema_simulate();
+        REQUIRE(simulated["children"] == sync_schema_result::already_in_sync);
+
+        //  a child may be inserted before its parent as long as the parent exists at COMMIT
+        auto guard = storage.transaction_guard();
+        storage.insert(Child{1, 42});
+        storage.replace(Parent{42});
+        guard.commit();
+        REQUIRE(storage.count<Child>() == 1);
+    }
+    SECTION("the default enforcement rejects an orphan right away") {
+        auto storage = make_storage({},
+                                    parentTable,
+                                    make_table("children",
+                                               make_column("id", &Child::id, primary_key()),
+                                               make_column("parent_id", &Child::parentId),
+                                               foreign_key(&Child::parentId).references(&Parent::id)));
+        storage.sync_schema();
+
+        auto guard = storage.transaction_guard();
+        REQUIRE_THROWS_AS(storage.insert(Child{1, 42}), std::system_error);
+    }
 }
 #endif

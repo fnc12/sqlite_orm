@@ -1,6 +1,7 @@
-#include <sqlite_orm/sqlite_orm.h>
-#include <catch2/catch_all.hpp>
 #include <algorithm>
+#include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
+#include "../catch_matchers.h"
 
 #include "prepared_common.h"
 
@@ -9,8 +10,8 @@ using namespace sqlite_orm;
 
 TEST_CASE("Prepared insert range") {
     using namespace PreparedStatementTests;
-    using Catch::Matchers::ContainsSubstring;
     using Catch::Matchers::UnorderedEquals;
+    const ErrorCodeExceptionMatcher emptyRangeExceptionMatcher(orm_error_code::empty_range);
 
     const int defaultVisitTime = 50;
 
@@ -37,26 +38,25 @@ TEST_CASE("Prepared insert range") {
     storage.replace(User{2, "Shy'm"});
     storage.replace(User{3, "Maître Gims"});
 
-    storage.replace(UserAndVisit{2, 1, "Glad you came"});
-    storage.replace(UserAndVisit{3, 1, "Shine on"});
+    storage.insert(UserAndVisit{2, 1, "Glad you came"});
+    storage.insert(UserAndVisit{3, 1, "Shine on"});
 
     std::vector<User> users;
-    std::vector<User> expected;
-    expected.push_back(User{1, "Team BS"});
-    expected.push_back(User{2, "Shy'm"});
-    expected.push_back(User{3, "Maître Gims"});
+    std::vector<User> expected{{1, "Team BS"}, {2, "Shy'm"}, {3, "Maître Gims"}};
 
     SECTION("empty") {
         SECTION("strict") {
-            REQUIRE_THROWS_WITH(storage.prepare(insert_range(users.begin(), users.end())),
-                                ContainsSubstring("incomplete input"));
+            REQUIRE_THROWS_MATCHES(storage.prepare(insert_range(users.begin(), users.end())),
+                                   std::system_error,
+                                   emptyRangeExceptionMatcher);
         }
         SECTION("container with pointers") {
             std::vector<std::unique_ptr<User>> usersPointers;
-            REQUIRE_THROWS_WITH(
+            REQUIRE_THROWS_MATCHES(
                 storage.prepare(
                     insert_range(usersPointers.begin(), usersPointers.end(), &std::unique_ptr<User>::operator*)),
-                ContainsSubstring("incomplete input"));
+                std::system_error,
+                emptyRangeExceptionMatcher);
         }
     }
     SECTION("one") {
@@ -78,6 +78,13 @@ TEST_CASE("Prepared insert range") {
                 insert_range(usersPointers.begin(), usersPointers.end(), &std::unique_ptr<User>::operator*));
             REQUIRE(get<0>(statement) == usersPointers.begin());
             REQUIRE(get<1>(statement) == usersPointers.end());
+            storage.execute(statement);
+        }
+        SECTION("container with references") {
+            std::vector<std::reference_wrapper<User>> usersRefs{users.begin(), users.end()};
+            auto statement = storage.prepare(insert_range<User>(usersRefs.begin(), usersRefs.end()));
+            REQUIRE(get<0>(statement) == usersRefs.begin());
+            REQUIRE(get<1>(statement) == usersRefs.end());
             storage.execute(statement);
         }
         expected.push_back(user);

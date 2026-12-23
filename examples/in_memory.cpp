@@ -1,8 +1,8 @@
 #include <sqlite_orm/sqlite_orm.h>
 
-#include <string>
+#include <assert.h>
 #include <iostream>
-#include <cassert>
+#include <string>
 
 using namespace sqlite_orm;
 

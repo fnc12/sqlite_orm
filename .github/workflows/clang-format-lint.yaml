@@ -9,6 +9,6 @@ jobs:
     steps:
     - uses: actions/checkout@v1
     - name: clang-format lint
-      uses: d-griet/clang-format-lint-action@99a106be2f3f1a92d9783ea7c744fde62d8ce1fa
+      uses: jidicula/clang-format-action@v4.18.0
       with:
-        clangFormatVersion: 19
+        clang-format-version: 20

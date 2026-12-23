@@ -1,12 +1,13 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <cstdio>  //  std::remove
+#include <sqlite_orm/sqlite_orm.h>
 
 using namespace sqlite_orm;
 
 //  appeared after #55
 TEST_CASE("Default value") {
     struct User {
-        int userId;
+        int64 userId;
         std::string name;
         int age;
         std::string email;
@@ -14,7 +15,7 @@ TEST_CASE("Default value") {
 
     auto filename = "test_db.sqlite";
 
-    ::remove(filename);
+    std::remove(filename);
 
     auto storage1 = make_storage(filename,
                                  make_table("User",

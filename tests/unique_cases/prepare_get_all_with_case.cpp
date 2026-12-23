@@ -1,17 +1,12 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
 
 using namespace sqlite_orm;
 
 TEST_CASE("Prepare with case") {
     struct UserProfile {
-        int id = 0;
+        int64 id = 0;
         std::string firstName;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        UserProfile() = default;
-        UserProfile(int id, std::string firstName) : id{id}, firstName{std::move(firstName)} {}
-#endif
     };
 
     auto storage = make_storage({},

@@ -1,38 +1,38 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
 
-#include <type_traits>  //  std::is_same
 #include <string>  //  std::string
 #include <tuple>  //  std::tuple
+#include <type_traits>  //  std::is_same
 
 using namespace sqlite_orm;
 
 TEST_CASE("same_or_void") {
     using internal::common_type_of_t;
-    using internal::same_or_void;
+    using internal::same_or_void_t;
 
     //  one argument
-    STATIC_REQUIRE(std::is_same<same_or_void<int>::type, int>::value);
-    STATIC_REQUIRE(std::is_same<same_or_void<std::string>::type, std::string>::value);
-    STATIC_REQUIRE(std::is_same<same_or_void<long>::type, long>::value);
+    STATIC_REQUIRE(std::is_same<same_or_void_t<int>, int>::value);
+    STATIC_REQUIRE(std::is_same<same_or_void_t<std::string>, std::string>::value);
+    STATIC_REQUIRE(std::is_same<same_or_void_t<long>, long>::value);
 
     //  two arguments
-    STATIC_REQUIRE(std::is_same<same_or_void<int, int>::type, int>::value);
-    STATIC_REQUIRE(std::is_same<same_or_void<int, long>::type, void>::value);
-    STATIC_REQUIRE(std::is_same<same_or_void<std::string, std::string>::type, std::string>::value);
-    STATIC_REQUIRE(std::is_same<same_or_void<std::string, short>::type, void>::value);
+    STATIC_REQUIRE(std::is_same<same_or_void_t<int, int>, int>::value);
+    STATIC_REQUIRE(std::is_same<same_or_void_t<int, long>, void>::value);
+    STATIC_REQUIRE(std::is_same<same_or_void_t<std::string, std::string>, std::string>::value);
+    STATIC_REQUIRE(std::is_same<same_or_void_t<std::string, short>, void>::value);
 
     //  three arguments
-    STATIC_REQUIRE(std::is_same<same_or_void<int, int, int>::type, int>::value);
-    STATIC_REQUIRE(std::is_same<same_or_void<long, long, long>::type, long>::value);
-    STATIC_REQUIRE(std::is_same<same_or_void<int, int, long>::type, void>::value);
-    STATIC_REQUIRE(std::is_same<same_or_void<long, int, int>::type, void>::value);
-    STATIC_REQUIRE(std::is_same<same_or_void<long, int, long>::type, void>::value);
+    STATIC_REQUIRE(std::is_same<same_or_void_t<int, int, int>, int>::value);
+    STATIC_REQUIRE(std::is_same<same_or_void_t<long, long, long>, long>::value);
+    STATIC_REQUIRE(std::is_same<same_or_void_t<int, int, long>, void>::value);
+    STATIC_REQUIRE(std::is_same<same_or_void_t<long, int, int>, void>::value);
+    STATIC_REQUIRE(std::is_same<same_or_void_t<long, int, long>, void>::value);
 
     //  four arguments
-    STATIC_REQUIRE(std::is_same<same_or_void<int, int, int, int>::type, int>::value);
-    STATIC_REQUIRE(std::is_same<same_or_void<long, long, long, long>::type, long>::value);
-    STATIC_REQUIRE(std::is_same<same_or_void<int, int, int, long>::type, void>::value);
+    STATIC_REQUIRE(std::is_same<same_or_void_t<int, int, int, int>, int>::value);
+    STATIC_REQUIRE(std::is_same<same_or_void_t<long, long, long, long>, long>::value);
+    STATIC_REQUIRE(std::is_same<same_or_void_t<int, int, int, long>, void>::value);
 
     //  type pack, e.g. tuple
     STATIC_REQUIRE(std::is_same<common_type_of_t<std::tuple<int, int>>, int>::value);

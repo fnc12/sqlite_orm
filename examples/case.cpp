@@ -1,8 +1,8 @@
 /**
  *  Got it from here https://www.tutlane.com/tutorial/sqlite/sqlite-case-statement
  */
-#include <sqlite_orm/sqlite_orm.h>
 #include <iostream>
+#include <sqlite_orm/sqlite_orm.h>
 
 using namespace sqlite_orm;
 
@@ -15,12 +15,6 @@ int main() {
         std::string name;
         std::string email;
         float marks = 0;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        Student() {}
-        Student(int id, std::string name, std::string email, float marks) :
-            id{id}, name{std::move(name)}, email{std::move(email)}, marks{marks} {}
-#endif
     };
 
     auto storage = make_storage({},

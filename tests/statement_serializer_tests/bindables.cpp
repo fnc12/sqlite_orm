@@ -1,9 +1,10 @@
-#include <type_traits>
-#include <array>
-#include <tuple>
 #include <algorithm>  //  std::fill_n
-#include <sqlite_orm/sqlite_orm.h>
+#include <array>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
+#include <tuple>
+#include <type_traits>
 
 using std::array;
 using std::index_sequence;
@@ -45,7 +46,6 @@ constexpr auto get_default<internal::literal_holder<const wchar_t*>>() -> intern
     return {L""};
 }
 
-#ifdef SQLITE_ORM_OPTIONAL_SUPPORTED
 template<>
 constexpr auto get_default<std::nullopt_t>() -> std::nullopt_t {
     return std::nullopt;
@@ -55,7 +55,6 @@ template<>
 constexpr auto get_default<internal::literal_holder<std::nullopt_t>>() -> internal::literal_holder<std::nullopt_t> {
     return {std::nullopt};
 }
-#endif
 
 template<class Tpl, size_t... Idx>
 constexpr Tpl make_default_tuple(index_sequence<Idx...>) {
@@ -119,7 +118,7 @@ TEST_CASE("bindables") {
     using internal::serialize;
 
     struct Dummy {};
-    auto table = make_table<Dummy>("dummy");
+    auto table = make_table<Dummy>("");
     using db_objects_t = internal::db_objects_tuple<decltype(table)>;
     auto dbObjects = db_objects_t{table};
     using context_t = internal::serializer_context<db_objects_t>;
@@ -143,15 +142,12 @@ TEST_CASE("bindables") {
                             long double,
                             const char*,
                             nullptr_t
-#ifndef SQLITE_ORM_OMITS_CODECVT
+#ifndef SQLITE_ORM_OMIT_CODECVT
                             ,
                             const wchar_t*
 #endif
-#ifdef SQLITE_ORM_OPTIONAL_SUPPORTED
                             ,
-                            std::nullopt_t
-#endif
-                            >;
+                            std::nullopt_t>;
 
         constexpr Tuple tpl = make_default_tuple<Tuple>();
 
@@ -172,15 +168,12 @@ TEST_CASE("bindables") {
                                                   "0",
                                                   "''",
                                                   "NULL"
-#ifndef SQLITE_ORM_OMITS_CODECVT
+#ifndef SQLITE_ORM_OMIT_CODECVT
                                                   ,
                                                   "''"
 #endif
-#ifdef SQLITE_ORM_OPTIONAL_SUPPORTED
                                                   ,
-                                                  "NULL"
-#endif
-        };
+                                                  "NULL"};
 
         SECTION("dump") {
             context.replace_bindable_with_question = false;
@@ -192,29 +185,25 @@ TEST_CASE("bindables") {
         }
         SECTION("non-bindable literals") {
             context.replace_bindable_with_question = true;
-            constexpr auto t = make_default_tuple<internal::transform_tuple_t<Tuple, make_literal_holder>>();
+            constexpr auto t = make_default_tuple<internal::transform_tuple<Tuple, make_literal_holder>>();
             test_tuple(t, context, e);
         }
     }
 
     SECTION("bindable_types") {
         using Tuple = tuple<string,
-#ifndef SQLITE_ORM_OMITS_CODECVT
+#ifndef SQLITE_ORM_OMIT_CODECVT
                             wstring,
                             StringVeneer<wchar_t>,
 #endif
                             unique_ptr<int>,
                             shared_ptr<int>,
                             vector<char>,
-#ifdef SQLITE_ORM_OPTIONAL_SUPPORTED
                             std::optional<int>,
                             std::optional<Custom>,
-#endif
-#ifdef SQLITE_ORM_STRING_VIEW_SUPPORTED
                             std::string_view,
-#ifndef SQLITE_ORM_OMITS_CODECVT
+#ifndef SQLITE_ORM_OMIT_CODECVT
                             std::wstring_view,
-#endif
 #endif
                             StringVeneer<char>,
                             Custom,
@@ -223,22 +212,18 @@ TEST_CASE("bindables") {
         Tuple tpl = make_default_tuple<Tuple>();
 
         array<string, tuple_size<Tuple>::value> e{"''",
-#ifndef SQLITE_ORM_OMITS_CODECVT
+#ifndef SQLITE_ORM_OMIT_CODECVT
                                                   "''",
                                                   "''",
 #endif
                                                   "NULL",
                                                   "NULL",
                                                   "x''",
-#ifdef SQLITE_ORM_OPTIONAL_SUPPORTED
                                                   "NULL",
                                                   "NULL",
-#endif
-#ifdef SQLITE_ORM_STRING_VIEW_SUPPORTED
                                                   "''",
-#ifndef SQLITE_ORM_OMITS_CODECVT
+#ifndef SQLITE_ORM_OMIT_CODECVT
                                                   "''",
-#endif
 #endif
                                                   "''",
                                                   "custom",
@@ -254,15 +239,15 @@ TEST_CASE("bindables") {
         }
         SECTION("non-bindable literals") {
             context.replace_bindable_with_question = true;
-            auto t = make_default_tuple<internal::transform_tuple_t<Tuple, make_literal_holder>>();
+            auto t = make_default_tuple<internal::transform_tuple<Tuple, make_literal_holder>>();
             test_tuple(t, context, e);
         }
     }
 
 #if SQLITE_VERSION_NUMBER >= 3020000
-#ifdef SQLITE_ORM_INLINE_VARIABLES_SUPPORTED
     SECTION("bindable_pointer") {
-        string value, expected;
+        string value;
+        string expected;
         context.replace_bindable_with_question = false;
 
         SECTION("null by itself") {
@@ -310,6 +295,5 @@ TEST_CASE("bindables") {
 
         REQUIRE(value == expected);
     }
-#endif
 #endif
 }

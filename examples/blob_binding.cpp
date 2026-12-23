@@ -1,6 +1,6 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <cstdint>
 #include <iostream>
+#include <sqlite_orm/sqlite_orm.h>
 
 using namespace sqlite_orm;
 using std::cout;
@@ -16,11 +16,6 @@ struct Rect {
     int y = 0;
     int width = 0;
     int height = 0;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-    Rect() = default;
-    Rect(int x, int y, int width, int height) : x{x}, y{y}, width{width}, height{height} {}
-#endif
 };
 
 bool operator==(const Rect& lhs, const Rect& rhs) {
@@ -30,11 +25,6 @@ bool operator==(const Rect& lhs, const Rect& rhs) {
 struct Zone {
     int id = 0;
     Rect rect;  //  this member will be mapped as BLOB column
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-    Zone() = default;
-    Zone(int id, Rect rect) : id{id}, rect{rect} {}
-#endif
 };
 
 bool operator==(const Zone& lhs, const Zone& rhs) {
@@ -44,7 +34,7 @@ bool operator==(const Zone& lhs, const Zone& rhs) {
 namespace sqlite_orm {
 
     /**
-     *  First of all is a type_printer template class.
+     *  First of all is a type_printer class template.
      *  It is responsible for sqlite type string representation.
      *  We want Rect to be `BLOB` so let's just derive from
      *  blob_printer. Also there are other printers: real_printer,
@@ -90,7 +80,7 @@ namespace sqlite_orm {
     template<>
     struct field_printer<Rect> {
         std::string operator()(const Rect& value) const {
-            std::stringstream ss;
+            std::ostringstream ss;
             ss << "{ x = " << value.x << ", y = " << value.y << ", width = " << value.width
                << ", height = " << value.height << " }";
             return ss.str();

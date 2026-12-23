@@ -2,9 +2,10 @@
 //  This example is obtained from here http://www.sqlitetutorial.net/sqlite-self-join/
 //
 
-#include <sqlite_orm/sqlite_orm.h>
+#include <assert.h>
 #include <iostream>
-#include <cassert>
+#include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 
 #if SQLITE_VERSION_NUMBER >= 3006019
 #define ENABLE_THIS_EXAMPLE
@@ -15,7 +16,7 @@ using std::cout;
 using std::endl;
 
 struct Employee {
-    int employeeId;
+    sqlite_orm::int64 employeeId;
     std::string lastName;
     std::string firstName;
     std::string title;

@@ -1,9 +1,9 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
 
 using namespace sqlite_orm;
 
-TEST_CASE("statement_serializer table_t") {
+TEST_CASE("statement_serializer ordinary_table") {
     struct User {
         int id = 0;
         std::string name;

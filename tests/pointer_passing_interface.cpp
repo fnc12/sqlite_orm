@@ -1,8 +1,8 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 
 #if SQLITE_VERSION_NUMBER >= 3020000
-#ifdef SQLITE_ORM_INLINE_VARIABLES_SUPPORTED
 using namespace sqlite_orm;
 using std::unique_ptr;
 
@@ -49,8 +49,6 @@ TEST_CASE("pointer-passing") {
 
         int64_pointer_binding operator()() const {
             return bind_pointer<int64_pointer_binding>(new int64{-1});
-            // outline: low-level; must compile
-            return bind_carray_pointer(new int64{-1}, delete_int64{});
         }
 
         static const char* name() {
@@ -176,5 +174,4 @@ TEST_CASE("pointer-passing") {
         }
     }
 }
-#endif
 #endif

@@ -17,20 +17,19 @@
  *  Note: pointers are only accessible within application code, and therefore unleakable.
  */
 #include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 #if SQLITE_VERSION_NUMBER >= 3020000
-#ifdef SQLITE_ORM_INLINE_VARIABLES_SUPPORTED
 #define ENABLE_THIS_EXAMPLE
-#endif
 #endif
 
 #ifdef ENABLE_THIS_EXAMPLE
-#include <type_traits>
-#include <tuple>
-#include <system_error>
-#include <future>
-#include <string>
 #include <algorithm>
+#include <future>
 #include <iostream>
+#include <string>
+#include <system_error>
+#include <tuple>
+#include <type_traits>
 
 using namespace sqlite_orm;
 
@@ -40,7 +39,6 @@ using std::endl;
 using std::error_category;
 using std::error_code;
 using std::make_unique;
-using std::min;
 
 #ifdef SQLITE_ORM_WITH_CPP20_ALIASES
 // c++ integral constant for our pointer type domain
@@ -109,7 +107,7 @@ int main() {
 #endif
 
         ecat_binding operator()(unsigned int errorCategory) const {
-            size_t idx = min<size_t>(errorCategory, ecat_map.size());
+            size_t idx = std::min<size_t>(errorCategory, ecat_map.size());
             const error_category* ecat = idx != ecat_map.size() ? &get<const error_category&>(ecat_map[idx]) : nullptr;
 #ifdef SQLITE_ORM_WITH_CPP20_ALIASES
             return bind_pointer_statically<ecode_pointer_tag>(ecat);
@@ -164,7 +162,7 @@ int main() {
 #endif
 
         ecode_binding operator()(int errorValue, unsigned int errorCategory) const {
-            size_t idx = min<size_t>(errorCategory, ecat_map.size());
+            size_t idx = std::min<size_t>(errorCategory, ecat_map.size());
             error_code* ec = idx != ecat_map.size()
                                  ? new error_code{errorValue, get<const error_category&>(ecat_map[idx])}
                                  : nullptr;
@@ -179,7 +177,8 @@ int main() {
     // function comparing two error_code objects
     struct equal_error_code_fn {
         bool operator()(ecode_arg pv1, ecode_arg pv2) const {
-            const error_code *ec1 = pv1, *ec2 = pv2;
+            const error_code* ec1 = pv1;
+            const error_code* ec2 = pv2;
             if (ec1 && ec2) {
                 return *ec1 == *ec2;
             }

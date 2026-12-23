@@ -1,6 +1,7 @@
-#include <sqlite_orm/sqlite_orm.h>
+#include <assert.h>
 #include <iostream>
-#include <cassert>
+#include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 
 using std::cout;
 using std::endl;
@@ -10,12 +11,6 @@ struct MarvelHero {
     std::string name;
     std::string abilities;
     short points = 0;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-    MarvelHero() {}
-    MarvelHero(int id, std::string name, std::string abilities, short points) :
-        id{id}, name{std::move(name)}, abilities{std::move(abilities)}, points{points} {}
-#endif
 };
 
 struct Contact {
@@ -23,12 +18,6 @@ struct Contact {
     std::string firstName;
     std::string lastName;
     std::string phone;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-    Contact() {}
-    Contact(int id, std::string firstName, std::string lastName, std::string phone) :
-        id{id}, firstName{std::move(firstName)}, lastName{std::move(lastName)}, phone{std::move(phone)} {}
-#endif
 };
 
 struct Customer {
@@ -45,27 +34,6 @@ struct Customer {
     std::unique_ptr<std::string> fax;
     std::string email;
     int supportRepId = 0;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-    Customer() {}
-    Customer(int id,
-             std::string firstName,
-             std::string lastName,
-             std::string company,
-             std::string address,
-             std::string city,
-             std::string state,
-             std::string country,
-             std::string postalCode,
-             std::string phone,
-             std::unique_ptr<std::string> fax,
-             std::string email,
-             int supportRepId) :
-        id{id}, firstName{std::move(firstName)}, lastName{std::move(lastName)}, company{std::move(company)},
-        address{std::move(address)}, city{std::move(city)}, state{std::move(state)}, country{std::move(country)},
-        postalCode{std::move(postalCode)}, phone{std::move(phone)}, fax{std::move(fax)}, email{std::move(email)},
-        supportRepId{supportRepId} {}
-#endif
 };
 
 int main(int, char** argv) {
@@ -1119,6 +1087,28 @@ int main(int, char** argv) {
     //  SELECT substr('SQLite substr', 1, 6);
     cout << "substr('SQLite substr', 1, 6) = " << storage.select(substr("SQLite substr", 1, 6)).front() << endl;
 
+#if SQLITE_VERSION_NUMBER >= 3034000
+    //  SELECT substring('SQLite substring', 1, 6);
+    cout << "substring('SQLite substring', 1, 6) = " << storage.select(substring("SQLite substring", 1, 6)).front()
+         << endl;
+#endif
+
+#if SQLITE_VERSION_NUMBER >= 3008006
+    //  SELECT likely(42), unlikely(42), likelihood(42, 0.0625) -- planner hints, pass the value through
+    cout << "likely(42) = " << storage.select(likely(42)).front() << endl;
+    cout << "unlikely(42) = " << storage.select(unlikely(42)).front() << endl;
+    cout << "likelihood(42, 0.0625) = " << storage.select(likelihood(42, 0.0625)).front() << endl;
+#endif
+
+    //  SELECT sqlite_version();
+    cout << "sqlite_version() = " << storage.select(sqlite_version()).front() << endl;
+
+#ifndef SQLITE_OMIT_COMPILEOPTION_DIAGS
+    //  SELECT sqlite_compileoption_used('THREADSAFE');
+    cout << "sqlite_compileoption_used('THREADSAFE') = "
+         << storage.select(sqlite_compileoption_used("THREADSAFE")).front() << endl;
+#endif
+
     //  SELECT hex(67);
     cout << "hex(67) = " << storage.select(hex(67)).front() << endl;
 
@@ -1181,7 +1171,7 @@ int main(int, char** argv) {
 
     //  SELECT round(0.5)
     cout << "SELECT round(0.5) = " << storage.select(round(0.5)).front() << endl;
-#ifdef SQLITE_SOUNDEX
+#ifdef SQLITE_ORM_SOUNDEX_SUPPORTED
     //  SELECT soundex('Schn Thomson')
     cout << "SELECT soundex('Schn Thomson') = " << storage.select(soundex("Schn Thomson")).front() << endl;
 #endif
@@ -1218,6 +1208,97 @@ int main(int, char** argv) {
         }
         cout << endl;
     }
+
+#if SQLITE_VERSION_NUMBER >= 3008003
+    //  SELECT printf('%s scores %d points', name, points)
+    //  FROM marvel
+    {
+        cout << endl;
+        auto rows = storage.select(sqlite_orm::printf("%s scores %d points", &MarvelHero::name, &MarvelHero::points));
+        for (auto& row: rows) {
+            cout << row << endl;
+        }
+        cout << endl;
+    }
+#endif
+
+#if SQLITE_VERSION_NUMBER >= 3032000
+    //  SELECT name, IIF(points >= 0, 'happy', 'grumpy')
+    //  FROM marvel
+    {
+        auto rows = storage.select(
+            columns(&MarvelHero::name, iif<std::string>(c(&MarvelHero::points) >= 0, "happy", "grumpy")));
+        for (auto& row: rows) {
+            cout << get<0>(row) << " is " << get<1>(row) << endl;
+        }
+        cout << endl;
+    }
+#endif
+
+#if SQLITE_VERSION_NUMBER >= 3035000
+    //  SELECT sign(-42), sign(0.5)
+    cout << "SELECT sign(-42) = " << storage.select(sign(-42)).front() << endl;
+    cout << "SELECT sign(0.5) = " << storage.select(sign(0.5)).front() << endl;
+#endif
+
+#if SQLITE_VERSION_NUMBER >= 3038000
+    //  SELECT format('%d heroes in total', count(*)) FROM marvel
+    cout << storage.select(format("%d heroes in total", count<MarvelHero>())).front() << endl;
+
+    //  SELECT unixepoch('2004-01-01 02:34:56')
+    cout << "SELECT unixepoch('2004-01-01 02:34:56') = " << storage.select(unixepoch("2004-01-01 02:34:56")).front()
+         << endl;
+#endif
+
+#if SQLITE_VERSION_NUMBER >= 3041000
+    //  SELECT unhex('53514C697465') -- the blob 'SQLite'
+    {
+        auto blob = storage.select(unhex("53514C697465")).front();
+        cout << "SELECT unhex('53514C697465') = '" << std::string(blob.begin(), blob.end()) << "'" << endl;
+    }
+#endif
+
+#if SQLITE_VERSION_NUMBER >= 3043000
+    //  SELECT length('ä'), octet_length('ä') -- 1 character, 2 bytes in UTF-8
+    cout << "SELECT length('ä') = " << storage.select(length("ä")).front()
+         << ", octet_length('ä') = " << storage.select(octet_length("ä")).front() << endl;
+
+    //  SELECT timediff('2023-03-15', '2023-02-15')
+    cout << "SELECT timediff('2023-03-15', '2023-02-15') = "
+         << storage.select(timediff("2023-03-15", "2023-02-15")).front() << endl;
+#endif
+
+#if SQLITE_VERSION_NUMBER >= 3044000
+    //  SELECT concat_ws(', ', lastname, firstname) FROM customers
+    {
+        cout << endl;
+        auto rows = storage.select(concat_ws(", ", &Customer::lastName, &Customer::firstName));
+        for (auto& row: rows) {
+            cout << row << endl;
+        }
+        cout << endl;
+    }
+
+    //  SELECT string_agg(name, ', ') FROM marvel WHERE points > 0
+    cout << "positive heroes: "
+         << storage.select(string_agg(&MarvelHero::name, ", "), where(c(&MarvelHero::points) > 0)).front() << endl;
+#endif
+
+#if SQLITE_VERSION_NUMBER >= 3050000
+    //  SELECT unistr('ä') -- unicode escapes decoded at runtime
+    cout << "SELECT unistr('\\u00e4') = " << storage.select(unistr("\\u00e4")).front() << endl;
+#endif
+
+#ifdef SQLITE_ORM_PERCENTILE_SUPPORTED
+    //  SELECT median(points), percentile(points, 90) FROM marvel
+    {
+        auto medianPoints = storage.select(median<std::optional<double>>(&MarvelHero::points)).front();
+        auto topPoints = storage.select(percentile<std::optional<double>>(&MarvelHero::points, 90)).front();
+        if (medianPoints && topPoints) {
+            cout << "median(points) = " << *medianPoints << ", percentile(points, 90) = " << *topPoints << endl;
+        }
+    }
+#endif
 
     storage.update_all(
         set(c(&Contact::phone) = select(&Customer::phone, from<Customer>(), where(c(&Customer::id) == 1))));

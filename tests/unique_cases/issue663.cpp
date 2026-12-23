@@ -1,5 +1,6 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 
 using namespace sqlite_orm;
 
@@ -65,20 +66,22 @@ namespace {
 
 namespace {
     struct User1 {
+        int64 id = 0;
+        std::string name;
+        int age = 0;
+        std::string email;
+
+#ifdef SQLITE_ORM_CPP_DEFAULT_COMPARISONS_SUPPORTED
+        bool operator==(const User1&) const = default;
+#else
         bool operator==(const User1& rhs) const {
             return std::tie(id, name, age, email) == std::tie(rhs.id, rhs.name, rhs.age, rhs.email);
         }
-        bool operator!=(const User1& rhs) const {
-            return !(rhs == *this);
-        }
-        int id;
-        std::string name;
-        int age;
-        std::string email;
+#endif
     };
 }
 
-TEST_CASE("Issue 663 - pk inside") {
+TEST_CASE("Issue 663 - column pk") {
 
     auto storage = make_storage("",
                                 make_table("users",
@@ -97,7 +100,7 @@ TEST_CASE("Issue 663 - pk inside") {
     }
 }
 
-TEST_CASE("Issue 663 - pk outside") {
+TEST_CASE("Issue 663 - single table pk") {
 
     auto storage = make_storage("",
                                 make_table("users",
@@ -123,7 +126,7 @@ namespace {
         std::string name;
     };
 }
-TEST_CASE("Issue 663 - pk outside, with default") {
+TEST_CASE("Issue 663 - composite table pk with default") {
     auto storage =
         make_storage("",
                      make_table("users",
@@ -146,7 +149,7 @@ namespace {
         std::string id;
     };
 }
-TEST_CASE("Issue 663 - pk inside, with default") {
+TEST_CASE("Issue 663 - column pk with default") {
     auto storage =
         make_storage("", make_table("users", make_column("id", &User3::id, primary_key(), default_value("200"))));
     storage.sync_schema();

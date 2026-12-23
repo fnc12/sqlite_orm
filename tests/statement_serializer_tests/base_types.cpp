@@ -1,5 +1,5 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
 
 using namespace sqlite_orm;
 
@@ -32,7 +32,6 @@ TEST_CASE("statement_serializer base types") {
             expected = "?";
         }
     }
-#ifdef SQLITE_ORM_STRING_VIEW_SUPPORTED
     SECTION("std::string_view") {
         std::string_view str = "agora";
         SECTION("no question") {
@@ -45,7 +44,6 @@ TEST_CASE("statement_serializer base types") {
             expected = "?";
         }
     }
-#endif
     SECTION("blob") {
         std::vector<char> blob{};
         stringValue = serialize(blob, context);

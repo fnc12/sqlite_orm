@@ -1,52 +1,40 @@
 #pragma once
 
+#include <ostream>  //  std::ostream
+#include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 #include <string>  //  std::string
 #include <tuple>  //  std::ignore
-#include <sqlite_orm/sqlite_orm.h>
-#include <ostream>  //  std::ostream
 
 namespace PreparedStatementTests {
     struct User {
-        int id = 0;
+        sqlite_orm::int64 id = 0;
         std::string name;
 
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        User() = default;
-        User(int id, std::string name) : id{id}, name{std::move(name)} {}
+#ifdef SQLITE_ORM_CPP_DEFAULT_COMPARISONS_SUPPORTED
+        friend bool operator==(const User&, const User&) = default;
+#else
+        friend bool operator==(const User& lhs, const User& rhs) {
+            return lhs.id == rhs.id && lhs.name == rhs.name;
+        }
+
+        friend bool operator!=(const User& lhs, const User& rhs) {
+            return !(lhs == rhs);
+        }
 #endif
     };
 
     struct Visit {
-        int id = 0;
-        decltype(User::id) userId;
+        sqlite_orm::int64 id = 0;
+        decltype(User::id) userId = 0;
         long time = 0;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        Visit() = default;
-        Visit(int id, decltype(Visit::userId) userId, long time) : id{id}, userId{userId}, time{time} {}
-#endif
     };
 
     struct UserAndVisit {
-        decltype(User::id) userId;
-        decltype(Visit::id) visitId;
+        decltype(User::id) userId = 0;
+        decltype(Visit::id) visitId = 0;
         std::string description;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        UserAndVisit() = default;
-        UserAndVisit(decltype(UserAndVisit::userId) userId,
-                     decltype(UserAndVisit::visitId) visitId,
-                     std::string description) : userId{userId}, visitId{visitId}, description{std::move(description)} {}
-#endif
     };
-
-    inline bool operator==(const User& lhs, const User& rhs) {
-        return lhs.id == rhs.id && lhs.name == rhs.name;
-    }
-
-    inline bool operator!=(const User& lhs, const User& rhs) {
-        return !(lhs == rhs);
-    }
 
     inline void testSerializing(const sqlite_orm::internal::prepared_statement_base& statement) {
         auto sql = statement.sql();
@@ -55,7 +43,7 @@ namespace PreparedStatementTests {
         auto expanded = statement.expanded_sql();
         std::ignore = expanded;
 #endif
-#if SQLITE_VERSION_NUMBER >= 3026000 and defined(SQLITE_ENABLE_NORMALIZE)
+#ifdef SQLITE_ORM_NORMALIZE_SUPPORTED
         auto normalized = statement.normalized_sql();
         std::ignore = normalized;
 #endif

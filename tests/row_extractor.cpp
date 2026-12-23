@@ -1,8 +1,8 @@
+#include <catch2/catch_all.hpp>
+#include <cstdio>  //  std::remove
 #include <sqlite3.h>
 #include <sqlite_orm/sqlite_orm.h>
-#include <catch2/catch_all.hpp>
 
-#ifdef SQLITE_ORM_OPTIONAL_SUPPORTED
 using namespace sqlite_orm;
 
 enum class Gender {
@@ -12,7 +12,7 @@ enum class Gender {
 };
 
 struct SuperHero {
-    int id;
+    int64 id = 0;
     std::string name;
     Gender gender = Gender::Invalid;
 };
@@ -113,10 +113,10 @@ struct CustomConcatFunction {
 // Also it is representative for all stock row extractor specializations in regard to testing
 // storage's machinery during select and function calls, and whether they return proper values or build objects with proper values.
 TEST_CASE("Custom row extractors") {
-    remove("cre.sqlite");
+    std::remove("cre.sqlite");
     struct fguard {
         ~fguard() {
-            remove("cre.sqlite");
+            std::remove("cre.sqlite");
         }
     } g;
     auto storage = make_storage("cre.sqlite",
@@ -132,9 +132,9 @@ TEST_CASE("Custom row extractors") {
     storage.sync_schema();
 
     storage.transaction([&storage]() {
-        storage.insert(SuperHero{-1, "Batman", Gender::Male});
-        storage.insert(SuperHero{-1, "Wonder woman", Gender::Female});
-        storage.insert(SuperHero{-1, "Superman", Gender::Male});
+        storage.insert(SuperHero{0, "Batman", Gender::Male});
+        storage.insert(SuperHero{0, "Wonder woman", Gender::Female});
+        storage.insert(SuperHero{0, "Superman", Gender::Male});
         return true;
     });
 
@@ -149,7 +149,8 @@ TEST_CASE("Custom row extractors") {
     SECTION("column text") {
         auto firstGender = select(distinct(&SuperHero::gender), order_by(&SuperHero::gender), limit(1));
         Gender gender = Gender::Invalid;
-        internal::perform_exec(db, storage.dump(firstGender), &extract_single_value<Gender>, &gender);
+        internal::sqlite_executor executor;
+        executor.perform_exec(db, storage.dump(firstGender), &extract_single_value<Gender>, &gender);
         REQUIRE(gender == Gender::Female);
     }
     SECTION("udf") {
@@ -163,4 +164,3 @@ TEST_CASE("Custom row extractors") {
         REQUIRE(concatGenders.at(0) == "malefemale");
     }
 }
-#endif

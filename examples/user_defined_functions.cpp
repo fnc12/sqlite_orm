@@ -1,7 +1,14 @@
 /**
  *  This example was taken from here http://souptonuts.sourceforge.net/readme_sqlite_tutorial.html
  */
+#include <cstdint>
 #include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
+#ifdef SQLITE_ORM_WITH_CPP20_ALIASES
+#if __cpp_lib_bit_cast >= 201806L
+#include <bit>
+#endif
+#endif
 #include <iostream>
 
 using namespace sqlite_orm;
@@ -35,7 +42,19 @@ struct SignFunction {
     }
 };
 #ifdef SQLITE_ORM_WITH_CPP20_ALIASES
-inline constexpr orm_scalar_function auto sign = func<SignFunction>;
+inline constexpr orm_scalar_function auto signum = func<SignFunction>;
+#endif
+
+#ifdef SQLITE_ORM_WITH_CPP20_ALIASES
+#if __cpp_lib_bit_cast >= 201806L
+/**
+ *  A scalar application-defined function that quotes a stateless lambda.
+ *  Quoting functions is a neat shortcut to avoid defining a class.
+ */
+inline constexpr orm_quoted_scalar_function auto sign_of = "SIGN_OF"_scalar.quote([](int value) -> int {
+    return std::bit_cast<std::int8_t>(value <=> 0);
+});
+#endif
 #endif
 
 /**
@@ -60,7 +79,7 @@ struct AcceleratedSumFunction {
     }
 
     std::string fin() const {
-        std::stringstream ss;
+        std::ostringstream ss;
         ss << "(";
         for (size_t i = 0; i < this->list.size(); ++i) {
             ss << this->list[i];
@@ -121,11 +140,6 @@ int main() {
         int a = 0;
         int b = 0;
         int c = 0;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        Table() = default;
-        Table(int a, int b, int c) : a{a}, b{b}, c{c} {}
-#endif
     };
 
     auto storage = make_storage(
@@ -138,11 +152,22 @@ int main() {
      *  This function can be called at any time doesn't matter whether connection is open or not.
      *  To delete created scalar function use `storage.delete_scalar_function<T>()` function call.
      */
-    storage.create_scalar_function<sign>();
+    storage.create_scalar_function<signum>();
 
-    //  SELECT SIGN(3)
-    auto signRows = storage.select(sign(3));
-    cout << "SELECT SIGN(3) = " << signRows.at(0) << endl;
+    //  SELECT SIGNUM(3), SIGNUM(0), SIGNUM(-3)
+    {
+        auto [c1, c2, c3] = storage.select(columns(signum(3), signum(0), signum(-3))).at(0);
+        cout << "SELECT SIGNUM(3) = " << c1 << ", SIGNUM(0) = " << c2 << ", SIGNUM(-3) = " << c3 << endl;
+    }
+
+#if __cpp_lib_bit_cast >= 201806L
+    storage.create_scalar_function<sign_of>();
+    //  SELECT SIGN_OF(3), SIGN_OF(0), SIGN_OF(-3)
+    {
+        auto [c1, c2, c3] = storage.select(columns(sign_of(3), sign_of(0), sign_of(-3))).at(0);
+        cout << "SELECT SIGN_OF(3) = " << c1 << ", SIGN_OF(0) = " << c2 << ", SIGN_OF(-3) = " << c3 << endl;
+    }
+#endif
 
     storage.insert(Table{1, -1, 2});
     storage.insert(Table{2, -2, 4});
@@ -153,13 +178,12 @@ int main() {
 
     //  SELECT ASUM(a), ASUM(b), ASUM(c)
     //  FROM t
-    auto aSumRows =
-        storage.select(columns(accelerated_sum(&Table::a), accelerated_sum(&Table::b), accelerated_sum(&Table::c)));
     cout << "SELECT ASUM(a), ASUM(b), ASUM(c) FROM t:" << endl;
-    for (auto& row: aSumRows) {
-        cout << '\t' << get<0>(row) << endl;
-        cout << '\t' << get<1>(row) << endl;
-        cout << '\t' << get<2>(row) << endl;
+    for (auto [a, b, c]: storage.iterate(
+             select(columns(accelerated_sum(&Table::a), accelerated_sum(&Table::b), accelerated_sum(&Table::c))))) {
+        cout << '\t' << a << endl;
+        cout << '\t' << b << endl;
+        cout << '\t' << c << endl;
     }
 
     storage.create_scalar_function<arithmetic_mean>();
@@ -182,9 +206,9 @@ int main() {
      */
     storage.create_scalar_function<SignFunction>();
 
-    //  SELECT SIGN(3)
+    //  SELECT SIGNUM(3)
     auto signRows = storage.select(func<SignFunction>(3));
-    cout << "SELECT SIGN(3) = " << signRows.at(0) << endl;
+    cout << "SELECT SIGNUM(3) = " << signRows.at(0) << endl;
 
     storage.insert(Table{1, -1, 2});
     storage.insert(Table{2, -2, 4});

@@ -1,6 +1,6 @@
-#include <sqlite_orm/sqlite_orm.h>
-#include <cstdio>  //  ::remove
 #include <catch2/catch_all.hpp>
+#include <cstdio>  //  std::remove
+#include <sqlite_orm/sqlite_orm.h>
 
 using namespace sqlite_orm;
 
@@ -12,7 +12,7 @@ TEST_CASE("module_list") {
 
 TEST_CASE("recursive_triggers") {
     auto filename = "recursive_triggers.sqlite";
-    ::remove(filename);
+    std::remove(filename);
     auto storage = make_storage(filename);
     storage.open_forever();
     storage.pragma.recursive_triggers(true);
@@ -37,7 +37,7 @@ TEST_CASE("locking_mode") {
 
 TEST_CASE("journal_mode") {
     auto filename = "journal_mode.sqlite";
-    ::remove(filename);
+    std::remove(filename);
     auto storage = make_storage(filename);
     auto storageCopy = storage;
     decltype(storage)* stor = nullptr;
@@ -118,7 +118,7 @@ TEST_CASE("User version") {
 
 TEST_CASE("Auto vacuum") {
     auto filename = "autovacuum.sqlite";
-    ::remove(filename);
+    std::remove(filename);
 
     auto storage = make_storage(filename);
 
@@ -130,6 +130,8 @@ TEST_CASE("Auto vacuum") {
 
     storage.pragma.auto_vacuum(2);
     REQUIRE(storage.pragma.auto_vacuum() == 2);
+
+    std::remove(filename);
 }
 
 TEST_CASE("busy_timeout") {
@@ -160,9 +162,11 @@ TEST_CASE("Integrity Check") {
     };
 
     auto filename = "integrity.sqlite";
-    ::remove(filename);
+    std::remove(filename);
 
-    std::string tablename = "users";
+    // a plain name as well as names that need quoting
+    std::string tablename =
+        GENERATE(Catch::Generators::as<std::string>{}, "users", "my table", "order", "2tab", R"(a"b)");
     auto storage = make_storage(filename,
                                 make_table(tablename,
                                            make_column("id", &User::id, primary_key()),
@@ -185,7 +189,7 @@ TEST_CASE("Quick Check") {
     };
 
     auto filename = "quick_check.sqlite";
-    ::remove(filename);
+    std::remove(filename);
 
     std::string tablename = "users";
     auto storage = make_storage(filename,
@@ -201,9 +205,11 @@ TEST_CASE("Quick Check") {
 
 TEST_CASE("application_id") {
     auto filename = "application_id.sqlite";
-    ::remove(filename);
+    std::remove(filename);
 
     auto storage = make_storage(filename);
     storage.pragma.application_id(3);
     REQUIRE(storage.pragma.application_id() == 3);
+
+    std::remove(filename);
 }

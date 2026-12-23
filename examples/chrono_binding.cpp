@@ -1,27 +1,26 @@
 #include <sqlite3.h>
 #include <sqlite_orm/sqlite_orm.h>
-#ifdef __has_include
 #if __has_include(<version>)
 #include <version>
-#endif
 #endif
 #if __cpp_lib_chrono >= 201907L && __cpp_lib_format >= 201907L
 #define ENABLE_THIS_EXAMPLE
 #endif
 
 #ifdef ENABLE_THIS_EXAMPLE
-#include <cassert>
-#include <string>
-#include <iostream>
+#include <assert.h>
 #include <chrono>
+#include <cstdio>  //  std::remove
 #include <format>
+#include <iostream>
+#include <string>
 
 ///////////////////////////////
 /// sys_days binding as TEXT
 /// ///////////////////////////
 
-#include <sstream>
 #include <regex>
+#include <sstream>
 
 /**
  *  This is the date we want to map to our sqlite db.
@@ -30,8 +29,7 @@
 
 //  also we need transform functions to make string from enum..
 static std::string sysDaysToString(std::chrono::sys_days pt) {
-    auto r = std::format("{:%F}", pt);
-    return r;
+    return std::format("{:%F}", pt);
 }
 
 /**
@@ -47,7 +45,7 @@ static std::optional<std::chrono::sys_days> sysDaysFromString(const std::string&
     using namespace std::literals;
     using namespace std::chrono;
 
-    std::stringstream ss{s};
+    std::istringstream ss{s};
     std::chrono::sys_days tt;
     ss >> std::chrono::parse("%F"s, tt);
     if (!ss.fail()) {
@@ -64,7 +62,7 @@ static std::optional<std::chrono::sys_days> sysDaysFromString(const std::string&
 namespace sqlite_orm {
 
     /**
-     *  First of all is a type_printer template class.
+     *  First of all is a type_printer class template.
      *  It is responsible for sqlite type string representation.
      *  We want SysDays to be `TEXT` so let's just derive from
      *  text_printer. Also there are other printers: real_printer and
@@ -140,7 +138,7 @@ using std::cout;
 using std::endl;
 
 struct Person {
-    int id;
+    int64 id;
     std::string name;
     std::chrono::sys_days birthdate;
 };
@@ -149,7 +147,7 @@ struct Person {
 int main(int, char**) {
 #ifdef ENABLE_THIS_EXAMPLE
     const std::string db_name = "sys_days.sqlite";
-    ::remove(db_name.c_str());
+    std::remove(db_name.c_str());
 
     auto storage = make_storage(db_name,
                                 make_table("Persons",

@@ -1,15 +1,15 @@
 
+#include <iostream>
+#include <memory>
 #include <sqlite_orm/sqlite_orm.h>
 #include <string>
-#include <memory>
-#include <iostream>
 
 using std::cerr;
 using std::cout;
 using std::endl;
 
 struct Entry {
-    int id;
+    sqlite_orm::int64 id;
     std::string uniqueColumn;
     std::unique_ptr<std::string> nullableColumn;
 };

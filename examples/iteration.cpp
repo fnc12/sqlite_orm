@@ -1,7 +1,9 @@
-
-#include <sqlite_orm/sqlite_orm.h>
-#include <iostream>
 #include <algorithm>
+#include <iostream>
+#include <iterator>
+#include <sqlite_orm/sqlite_orm.h>
+#include <string>
+#include <vector>
 
 using std::cout;
 using std::endl;
@@ -64,14 +66,12 @@ int main(int, char**) {
     }
     cout << "heroesByAlgorithm.size = " << heroesByAlgorithm.size() << endl;
 
-#if defined(SQLITE_ORM_SENTINEL_BASED_FOR_SUPPORTED) && defined(SQLITE_ORM_DEFAULT_COMPARISONS_SUPPORTED)
     cout << "====" << endl;
 
     cout << "Distinct hero names:" << endl;
     for (std::string name: storage.iterate(select(distinct(&MarvelHero::name)))) {
         cout << name << endl;
     }
-#endif
 
     return 0;
 }

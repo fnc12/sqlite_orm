@@ -2,11 +2,10 @@
  *  This example shows you how to create a storage with a tablw with a composite primary key
  *  and another table woth foreign key to first table's primary compisite key.
  */
-#include <cstdio>
 #include <ctime>
 
-#include <string>
 #include <iostream>
+#include <string>
 
 #include <sqlite_orm/sqlite_orm.h>
 

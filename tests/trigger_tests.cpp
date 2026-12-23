@@ -1,41 +1,27 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <cstdio>  //  std::remove
+#include <sqlite_orm/sqlite_orm.h>
 
 using namespace sqlite_orm;
 
 TEST_CASE("triggers_basics") {
     struct TestInsert {
-        int id;
+        int id = 0;
         std::string text;
         int x = 0;
         int y = 0;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        TestInsert() = default;
-        TestInsert(int id, std::string text, int x, int y) : id{id}, text{std::move(text)}, x{x}, y{y} {}
-#endif
     };
     struct TestUpdate {
-        int id;
+        int id = 0;
         std::string text;
         int x = 0;
         int y = 0;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        TestUpdate() = default;
-        TestUpdate(int id, std::string text, int x, int y) : id{id}, text{std::move(text)}, x{x}, y{y} {}
-#endif
     };
     struct TestDelete {
-        int id;
+        int id = 0;
         std::string text;
         int x = 0;
         int y = 0;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        TestDelete() = default;
-        TestDelete(int id, std::string text, int x, int y) : id{id}, text{std::move(text)}, x{x}, y{y} {}
-#endif
     };
 
     TestInsert test_insert{4, "test", 1, 2};
@@ -117,6 +103,106 @@ TEST_CASE("triggers_basics") {
         storage.insert(TestDelete{0, "will be removed", 1, 2});
         REQUIRE(storage.count<TestDelete>() == 2);
     }
+}
+
+TEST_CASE("trigger_names") {
+    auto storagePath = "trigger_names.sqlite";
+    struct X {
+        int test = 0;
+    };
+
+    {
+        auto storage = make_storage(
+            storagePath,
+            make_trigger("trigger1", after().insert().on<X>().begin(update_all(set(c(&X::test) = 1))).end()),
+            make_trigger("trigger2", after().insert().on<X>().begin(update_all(set(c(&X::test) = 2))).end()),
+            make_table("x", make_column("test", &X::test)));
+        storage.sync_schema();
+    }
+    {
+        auto storage = make_storage(
+            storagePath,
+            make_trigger("trigger2", after().insert().on<X>().begin(update_all(set(c(&X::test) = 2))).end()),
+            make_trigger("trigger3", after().insert().on<X>().begin(update_all(set(c(&X::test) = 3))).end()),
+            make_table("x", make_column("test", &X::test)));
+        storage.sync_schema();
+
+        auto trigger_names = storage.trigger_names();
+        REQUIRE_THAT(trigger_names,
+                     Catch::Matchers::UnorderedEquals(std::vector<std::string>{"trigger1", "trigger2", "trigger3"}));
+    }
+}
+
+TEST_CASE("issue1429") {
+    struct Lead {
+        int id = 0;
+        std::string name;
+        std::string email;
+    };
+
+    auto storagePath = "issue1429.sqlite";
+    std::remove(storagePath);
+
+    // first: create storage with trigger checking "name" column
+    {
+        auto storage = make_storage(storagePath,
+                                    make_trigger("validate_email_before_insert_leads",
+                                                 before()
+                                                     .insert()
+                                                     .on<Lead>()
+                                                     .begin(select(case_<int>()
+                                                                       .when(not like(new_(&Lead::name), "%_@__%.__%"),
+                                                                             then(raise_abort("Invalid email address")))
+                                                                       .end()))
+                                                     .end()),
+                                    make_table("leads",
+                                               make_column("id", &Lead::id, primary_key()),
+                                               make_column("name", &Lead::name),
+                                               make_column("email", &Lead::email)));
+        auto syncResult = storage.sync_schema();
+        REQUIRE(syncResult.at("validate_email_before_insert_leads") == sync_schema_result::new_table_created);
+
+        // second sync should report already_in_sync
+        syncResult = storage.sync_schema();
+        REQUIRE(syncResult.at("validate_email_before_insert_leads") == sync_schema_result::already_in_sync);
+    }
+    // second: create storage with trigger checking "email" column instead
+    {
+        auto storage = make_storage(storagePath,
+                                    make_trigger("validate_email_before_insert_leads",
+                                                 before()
+                                                     .insert()
+                                                     .on<Lead>()
+                                                     .begin(select(case_<int>()
+                                                                       .when(not like(new_(&Lead::email), "%_@__%.__%"),
+                                                                             then(raise_abort("Invalid email address")))
+                                                                       .end()))
+                                                     .end()),
+                                    make_table("leads",
+                                               make_column("id", &Lead::id, primary_key()),
+                                               make_column("name", &Lead::name),
+                                               make_column("email", &Lead::email)));
+
+        // simulate should detect the change
+        auto simulateResult = storage.sync_schema_simulate();
+        REQUIRE(simulateResult.at("validate_email_before_insert_leads") == sync_schema_result::dropped_and_recreated);
+
+        // sync should update the trigger
+        auto syncResult = storage.sync_schema();
+        REQUIRE(syncResult.at("validate_email_before_insert_leads") == sync_schema_result::dropped_and_recreated);
+
+        // verify trigger was updated: inserting a row with invalid email should fail
+        REQUIRE_THROWS(storage.insert(Lead{0, "John", "not_an_email"}));
+
+        // valid email should succeed
+        REQUIRE_NOTHROW(storage.insert(Lead{0, "John", "john@example.com"}));
+
+        // after update, second sync should be already_in_sync
+        syncResult = storage.sync_schema();
+        REQUIRE(syncResult.at("validate_email_before_insert_leads") == sync_schema_result::already_in_sync);
+    }
+
+    std::remove(storagePath);
 }
 
 TEST_CASE("issue1280") {

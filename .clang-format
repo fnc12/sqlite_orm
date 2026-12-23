@@ -1,5 +1,6 @@
 ---
 Language:        Cpp
+Standard:        Latest
 AccessModifierOffset: -2
 AlignAfterOpenBracket: Align
 AlignConsecutiveAssignments: false
@@ -62,15 +63,20 @@ ForEachMacros:
   - foreach
   - Q_FOREACH
   - BOOST_FOREACH
+# Header handling: within each block, angle-bracket includes first, then `functional/cxx_*.h`, the rest of
+# `functional/`, and all other quoted includes; each group sorted by path
+SortIncludes:    CaseSensitive
 IncludeBlocks:   Preserve
-IncludeCategories: 
-  - Regex:           '^"(llvm|llvm-c|clang|clang-c)/'
+IncludeCategories:
+  - Regex:           '^<'
+    Priority:        1
+  - Regex:           '^"(\.\./)*functional/cxx_'
     Priority:        2
-  - Regex:           '^(<|"(gtest|gmock|isl|json)/)'
+  - Regex:           '^"(\.\./)*functional/'
     Priority:        3
   - Regex:           '.*'
-    Priority:        1
-IncludeIsMainRegex: '(Test)?$'
+    Priority:        4
+IncludeIsMainRegex: '$^'
 IndentCaseLabels: true
 IndentPPDirectives: None
 IndentWidth:     4
@@ -96,7 +102,6 @@ PenaltyExcessCharacter: 1000000
 PenaltyReturnTypeOnItsOwnLine: 60
 PointerAlignment: Left
 ReflowComments:  false
-SortIncludes:    false
 SortUsingDeclarations: true
 SpaceAfterCStyleCast: false
 SpaceAfterTemplateKeyword: false
@@ -117,13 +122,13 @@ SpacesInContainerLiterals: true
 SpacesInCStyleCastParentheses: false
 SpacesInParentheses: false
 SpacesInSquareBrackets: false
-Standard:        Cpp11
-AttributeMacros: [SQLITE_ORM_CPP_LIKELY, SQLITE_ORM_CPP_UNLIKELY]
+AttributeMacros: [SQLITE_ORM_CPP_LIKELY, SQLITE_ORM_CPP_UNLIKELY, SQLITE_ORM_EXPORT]
 StatementMacros: 
   - __pragma
   - _Pragma
   - Q_UNUSED
   - QT_REQUIRE_VERSION
+WhitespaceSensitiveMacros: [SQLITE_ORM_HAS_INCLUDE]
 TabWidth:        4
 UseTab:          Never
 LineEnding:      LF

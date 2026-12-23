@@ -1,10 +1,11 @@
 /**
  *  Implemented from here https://www.w3resource.com/sqlite/sqlite-subqueries.php
  */
-#include <sqlite_orm/sqlite_orm.h>
-#include <string>
-#include <memory>
 #include <iostream>
+#include <memory>
+#include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
+#include <string>
 
 using std::cout;
 using std::endl;

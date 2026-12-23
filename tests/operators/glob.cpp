@@ -1,26 +1,20 @@
 /**
  *  Obtained from here https://www.tutlane.com/tutorial/sqlite/sqlite-glob-operator
  */
-#include <sqlite_orm/sqlite_orm.h>
-#include <catch2/catch_all.hpp>
-#include <vector>  //  std::vector
 #include <algorithm>  //  std::find_if, std::count
+#include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
+#include <vector>  //  std::vector
 
 using namespace sqlite_orm;
 
 namespace {
     struct Employee {
-        int id = 0;
+        int64 id = 0;
         std::string firstName;
         std::string lastName;
         float salary = 0;
         int deptId = 0;
-
-#ifndef SQLITE_ORM_AGGREGATE_NSDMI_SUPPORTED
-        Employee() = default;
-        Employee(int id, std::string firstName, std::string lastName, float salary, int deptId) :
-            id{id}, firstName{std::move(firstName)}, lastName{std::move(lastName)}, salary{salary}, deptId{deptId} {}
-#endif
     };
 }
 TEST_CASE("Glob") {

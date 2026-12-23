@@ -1,12 +1,11 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
 
 #include "prepared_common.h"
 
 #if SQLITE_VERSION_NUMBER >= 3006019
 using namespace sqlite_orm;
 
-#ifdef SQLITE_ORM_OPTIONAL_SUPPORTED
 TEST_CASE("Prepared get all optional") {
     using namespace PreparedStatementTests;
     using Catch::Matchers::UnorderedEquals;
@@ -59,7 +58,8 @@ TEST_CASE("Prepared get all optional") {
         using Statement = decltype(statement);
         using Expression = Statement::expression_type;
         using NodeTuple = internal::node_tuple<Expression>::type;
-        using BindTuple = internal::bindable_filter_t<NodeTuple>;
+        using BindTuple =
+            internal::tuple_from_index_sequence_t<NodeTuple, internal::bindable_index_sequence_of<NodeTuple>>;
         {
             STATIC_REQUIRE(std::tuple_size<BindTuple>::value == 1);
             {
@@ -99,7 +99,8 @@ TEST_CASE("Prepared get all optional") {
         using Statement = decltype(statement);
         using Expression = Statement::expression_type;
         using NodeTuple = internal::node_tuple<Expression>::type;
-        using BindTuple = internal::bindable_filter_t<NodeTuple>;
+        using BindTuple =
+            internal::tuple_from_index_sequence_t<NodeTuple, internal::bindable_index_sequence_of<NodeTuple>>;
         {
             STATIC_REQUIRE(std::tuple_size<BindTuple>::value == 1);
             {
@@ -133,5 +134,4 @@ TEST_CASE("Prepared get all optional") {
         }
     }
 }
-#endif  // SQLITE_ORM_OPTIONAL_SUPPORTED
 #endif

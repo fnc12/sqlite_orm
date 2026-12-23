@@ -1,5 +1,5 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
 
 using namespace sqlite_orm;
 
@@ -9,12 +9,12 @@ TEST_CASE("statement_serializer tokenize") {
     std::string value;
     std::string expected;
     SECTION("porter ascii") {
-        auto node = tokenize("porter ascii");
+        constexpr auto node = tokenize("porter ascii");
         value = serialize(node, context);
         expected = "tokenize = 'porter ascii'";
     }
     SECTION("unicode61 remove_diacritics 1") {
-        auto node = tokenize("unicode61 remove_diacritics 1");
+        constexpr auto node = tokenize("unicode61 remove_diacritics 1");
         value = serialize(node, context);
         expected = "tokenize = 'unicode61 remove_diacritics 1'";
     }

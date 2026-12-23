@@ -3,8 +3,16 @@ examples/simple_neural_network.cpp
 
 cmake-build-debug/
 
+.claude/*
+!.claude/agents/
+!.claude/skills/
 .idea/
 
 /compile
+.sqlite3/
 build/
 build-xcode/
+build-code-edit/
+build-local/
+*.sqlite
+*.db

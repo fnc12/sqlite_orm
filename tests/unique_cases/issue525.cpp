@@ -1,20 +1,20 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
 
 using namespace sqlite_orm;
 
 TEST_CASE("issue525") {
     struct User {
-        int id;
+        int64 id;
         std::string firstName;
         std::string lastName;
         int birthDate;
         std::unique_ptr<std::string> imageUrl;
-        int typeId;
+        int64 typeId;
     };
 
     struct UserType {
-        int id;
+        int64 id;
         std::string name;
     };
 

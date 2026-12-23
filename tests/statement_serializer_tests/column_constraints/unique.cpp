@@ -1,12 +1,12 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
 
 using namespace sqlite_orm;
 
 TEST_CASE("statement_serializer unique") {
     internal::db_objects_tuple<> storage;
     internal::serializer_context<internal::db_objects_tuple<>> context{storage};
-    auto un = unique();
-    auto value = serialize(un, context);
+    constexpr auto node = unique();
+    auto value = serialize(node, context);
     REQUIRE(value == "UNIQUE");
 }

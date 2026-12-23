@@ -1,9 +1,7 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
 
 using namespace sqlite_orm;
-
-#ifdef SQLITE_ORM_STRING_VIEW_SUPPORTED
 
 using namespace std::literals;
 
@@ -32,5 +30,3 @@ TEST_CASE("column_name_method") {
     REQUIRE(id_header == "USER_ID"s);
     REQUIRE(name_header == "name"s);
 }
-
-#endif

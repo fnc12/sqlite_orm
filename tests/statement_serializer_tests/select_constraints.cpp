@@ -1,5 +1,6 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 
 using namespace sqlite_orm;
 
@@ -71,23 +72,39 @@ TEST_CASE("statement_serializer select constraints") {
             value = serialize(expression, context);
             expected = R"(FROM "users" "u")";
         }
+        SECTION("with multiple") {
+            auto expression = from<User, alias_u<User>>();
+            value = serialize(expression, context);
+            expected = R"(FROM "users", "users" "u")";
+        }
 #ifdef SQLITE_ORM_WITH_CPP20_ALIASES
         {
+            constexpr auto user = c<User>();
+            constexpr auto u = "u"_alias.for_<User>();
             SECTION("with table reference") {
-                constexpr auto user = c<User>();
                 auto expression = from<user>();
                 value = serialize(expression, context);
                 expected = R"(FROM "users")";
             }
+            SECTION("with table reference 2") {
+                auto expression = from(user);
+                value = serialize(expression, context);
+                expected = R"(FROM "users")";
+            }
             SECTION("with alias 2") {
-                auto expression = from<alias<'u'>.for_<User>()>();
+                auto expression = from<u>();
                 value = serialize(expression, context);
                 expected = R"(FROM "users" "u")";
             }
             SECTION("with alias 3") {
-                auto expression = from<"u"_alias.for_<User>()>();
+                auto expression = from(u);
                 value = serialize(expression, context);
                 expected = R"(FROM "users" "u")";
+            }
+            SECTION("with multiple 2") {
+                auto expression = from(user, u, user());
+                value = serialize(expression, context);
+                expected = R"(FROM "users", "users" "u", "users"())";
             }
         }
 #endif
@@ -96,7 +113,7 @@ TEST_CASE("statement_serializer select constraints") {
     SECTION("from CTE") {
         using cte_1 = decltype(1_ctealias);
         auto dbObjects2 =
-            internal::db_objects_cat(dbObjects, internal::make_cte_table(dbObjects, cte<cte_1>().as(select(1))));
+            internal::db_objects_cat(dbObjects, internal::make_cte_db_object(dbObjects, cte<cte_1>().as(select(1))));
         using context_t = internal::serializer_context<decltype(dbObjects2)>;
         context_t context{dbObjects2};
         SECTION("without alias 1") {
@@ -255,7 +272,7 @@ TEST_CASE("statement_serializer select constraints") {
             expected = R"(SELECT "users".* FROM "users" NATURAL JOIN "user_props")";
         }
     }
-    SECTION("function_call") {
+    SECTION("app_function_call") {
         struct Func {
             bool operator()(int arg) const {
                 return arg % 2;

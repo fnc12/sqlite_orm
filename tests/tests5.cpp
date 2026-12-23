@@ -1,6 +1,6 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
 #include <numeric>  //  std::iota
+#include <sqlite_orm/sqlite_orm.h>
 
 using namespace sqlite_orm;
 
@@ -150,11 +150,11 @@ TEST_CASE("Different getters and setters") {
         REQUIRE(avgValue == storage2.avg(&User::setIdByRef));
     }
     {
-        auto count = storage0.count(&User::id);
-        REQUIRE(count == storage1.count(&User::getIdByValConst));
-        REQUIRE(count == storage1.count(&User::setIdByVal));
-        REQUIRE(count == storage2.count(&User::getConstIdByRefConst));
-        REQUIRE(count == storage2.count(&User::setIdByRef));
+        auto countValue = storage0.count(&User::id);
+        REQUIRE(countValue == storage1.count(&User::getIdByValConst));
+        REQUIRE(countValue == storage1.count(&User::setIdByVal));
+        REQUIRE(countValue == storage2.count(&User::getConstIdByRefConst));
+        REQUIRE(countValue == storage2.count(&User::setIdByRef));
     }
     {
         auto groupConcat = storage0.group_concat(&User::id);
@@ -172,43 +172,42 @@ TEST_CASE("Different getters and setters") {
         REQUIRE(groupConcat == storage2.group_concat(&User::setIdByRef, arg));
     }
     {
-        auto max = storage0.max(&User::id);
-        REQUIRE(max);
-        REQUIRE(*max == *storage1.max(&User::getIdByValConst));
-        REQUIRE(*max == *storage1.max(&User::setIdByVal));
-        REQUIRE(*max == *storage2.max(&User::getConstIdByRefConst));
-        REQUIRE(*max == *storage2.max(&User::setIdByRef));
+        auto maxValue = storage0.max(&User::id);
+        REQUIRE(maxValue);
+        REQUIRE(*maxValue == *storage1.max(&User::getIdByValConst));
+        REQUIRE(*maxValue == *storage1.max(&User::setIdByVal));
+        REQUIRE(*maxValue == *storage2.max(&User::getConstIdByRefConst));
+        REQUIRE(*maxValue == *storage2.max(&User::setIdByRef));
     }
     {
-        auto min = storage0.min(&User::id);
-        REQUIRE(min);
-        REQUIRE(*min == *storage1.min(&User::getIdByValConst));
-        REQUIRE(*min == *storage1.min(&User::setIdByVal));
-        REQUIRE(*min == *storage2.min(&User::getConstIdByRefConst));
-        REQUIRE(*min == *storage2.min(&User::setIdByRef));
+        auto minValue = storage0.min(&User::id);
+        REQUIRE(minValue);
+        REQUIRE(*minValue == *storage1.min(&User::getIdByValConst));
+        REQUIRE(*minValue == *storage1.min(&User::setIdByVal));
+        REQUIRE(*minValue == *storage2.min(&User::getConstIdByRefConst));
+        REQUIRE(*minValue == *storage2.min(&User::setIdByRef));
     }
     {
-        auto sum = storage0.sum(&User::id);
-        REQUIRE(sum);
-        REQUIRE(*sum == *storage1.sum(&User::getIdByValConst));
-        REQUIRE(*sum == *storage1.sum(&User::setIdByVal));
-        REQUIRE(*sum == *storage2.sum(&User::getConstIdByRefConst));
-        REQUIRE(*sum == *storage2.sum(&User::setIdByRef));
+        auto sumValue = storage0.sum(&User::id);
+        REQUIRE(sumValue);
+        REQUIRE(*sumValue == *storage1.sum(&User::getIdByValConst));
+        REQUIRE(*sumValue == *storage1.sum(&User::setIdByVal));
+        REQUIRE(*sumValue == *storage2.sum(&User::getConstIdByRefConst));
+        REQUIRE(*sumValue == *storage2.sum(&User::setIdByRef));
     }
     {
-        auto total = storage0.total(&User::id);
-        REQUIRE(total == storage1.total(&User::getIdByValConst));
-        REQUIRE(total == storage1.total(&User::setIdByVal));
-        REQUIRE(total == storage2.total(&User::getConstIdByRefConst));
-        REQUIRE(total == storage2.total(&User::setIdByRef));
+        auto totalValue = storage0.total(&User::id);
+        REQUIRE(totalValue == storage1.total(&User::getIdByValConst));
+        REQUIRE(totalValue == storage1.total(&User::setIdByVal));
+        REQUIRE(totalValue == storage2.total(&User::getConstIdByRefConst));
+        REQUIRE(totalValue == storage2.total(&User::setIdByRef));
     }
 }
 
-#ifdef SQLITE_ORM_OPTIONAL_SUPPORTED
 TEST_CASE("Dump") {
 
     struct User {
-        int id = 0;
+        int64 id = 0;
         std::optional<int> carYear;  // will be empty if user takes the bus.
     };
 
@@ -236,7 +235,6 @@ TEST_CASE("Dump") {
     const std::string dumpUser2 = storage.dump(allUsers[1]);
     REQUIRE(dumpUser2 == std::string{"{ id : '2', car_year : '2006' }"});
 }
-#endif  // SQLITE_ORM_OPTIONAL_SUPPORTED
 
 TEST_CASE("issue730") {
     struct Table {
@@ -315,9 +313,9 @@ TEST_CASE("issue822") {
                                            make_column("value", &A::getValue, &A::setValue),
                                            primary_key(&A::getAddress, &A::getType, &A::getIndex)));
     storage.sync_schema();
-    storage.replace(A(1, 1, 0, std::make_shared<double>(55.5)));
+    storage.insert(A(1, 1, 0, std::make_shared<double>(55.5)));
     auto records = storage.get_all<A>(where(c(&A::getAddress) == 1 and c(&A::getType) == 1 and c(&A::getIndex) == 0));
-    if (records.size() != 0) {
+    if (!records.empty()) {
         A a = records[0];
         a.setValue(std::make_shared<double>(10));
         storage.update(a);

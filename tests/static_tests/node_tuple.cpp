@@ -1,11 +1,16 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 #include <type_traits>  //  std::is_same
 
 using namespace sqlite_orm;
 using internal::alias_holder;
 using internal::column_alias;
 using internal::column_pointer;
+using internal::literal_holder;
+
+template<class Tpl>
+using bindable_filter_t = internal::tuple_from_index_sequence_t<Tpl, internal::bindable_index_sequence_of<Tpl>>;
 
 template<class T>
 struct is_pair : std::false_type {};
@@ -20,7 +25,6 @@ template<class... Args>
 struct is_tuple<std::tuple<Args...>> : std::true_type {};
 
 TEST_CASE("Node tuple") {
-    using internal::bindable_filter_t;
     using internal::node_tuple;
     using internal::node_tuple_t;
     using std::is_same;
@@ -36,14 +40,12 @@ TEST_CASE("Node tuple") {
             using Tuple = node_tuple_t<std::reference_wrapper<int>>;
             STATIC_REQUIRE(is_same<Tuple, tuple<int>>::value);
         }
-#ifdef SQLITE_ORM_OPTIONAL_SUPPORTED
         {
             SECTION("as_optional") {
                 using Tuple = node_tuple_t<internal::as_optional_t<int>>;
                 STATIC_REQUIRE(is_same<Tuple, tuple<int>>::value);
             }
         }
-#endif
     }
     SECTION("bindables") {
         SECTION("int") {
@@ -60,9 +62,8 @@ TEST_CASE("Node tuple") {
         }
     }
     SECTION("non-bindable literals") {
-        using namespace internal;
         using Tuple = node_tuple_t<literal_holder<int>>;
-        using Expected = tuple<>;
+        using Expected = tuple<literal_holder<int>>;
         static_assert(is_same<Tuple, Expected>::value, "literal int");
         STATIC_REQUIRE(is_same<bindable_filter_t<Tuple>, tuple<>>::value);
     }
@@ -576,6 +577,21 @@ TEST_CASE("Node tuple") {
         static_assert(is_same<Tuple, tuple<decltype(&User::id), decltype(&User::name)>>::value,
                       "select(columns(cast<int>(&User::id), cast<int>(&User::name)))");
     }
+    SECTION("window function") {
+        //  a built-in window function call contributes its call arguments, like any built-in function call
+        using RowNumber = decltype(row_number().over(order_by(&User::id)));
+        static_assert(is_same<node_tuple_t<RowNumber>, tuple<decltype(&User::id)>>::value,
+                      "row_number().over(order_by(&User::id))");
+        using Rank = decltype(rank().over(order_by(&User::id)));
+        static_assert(is_same<node_tuple_t<Rank>, tuple<decltype(&User::id)>>::value,
+                      "rank().over(order_by(&User::id))");
+        using Lag = decltype(lag(&User::name, 1).over(partition_by(&User::id)));
+        static_assert(is_same<node_tuple_t<Lag>, tuple<decltype(&User::name), int, decltype(&User::id)>>::value,
+                      "lag(&User::name, 1).over(partition_by(&User::id))");
+        //  an aggregate function applied by an OVER clause stays a node of its own
+        using Count = decltype(count(&User::id).over());
+        static_assert(is_same<node_tuple_t<Count>, tuple<decltype(&User::id)>>::value, "count(&User::id).over()");
+    }
     SECTION("optional_container") {
         using namespace internal;
         SECTION("int") {
@@ -595,14 +611,14 @@ TEST_CASE("Node tuple") {
             using Like = decltype(lk);
             using NodeTuple = node_tuple_t<Like>;
             using Expected = tuple<decltype(&User::name), const char*>;
-            static_assert(is_same<NodeTuple, Expected>::value, "like(&User::name, \"S%\") type 0");
+            static_assert(is_same<NodeTuple, Expected>::value, R"(like(&User::name, "S%") type 0)");
         }
         SECTION("like(&User::name, std::string('pattern'), '%')") {
             auto lk = like(&User::name, std::string("pattern"), "%");
             using Like = decltype(lk);
             using NodeTuple = node_tuple_t<Like>;
             using Expected = tuple<decltype(&User::name), std::string, const char*>;
-            static_assert(is_same<NodeTuple, Expected>::value, "like(&User::name, std::string(\"pattern\"), \"%\")");
+            static_assert(is_same<NodeTuple, Expected>::value, R"(like(&User::name, std::string("pattern"), "%"))");
         }
         SECTION("like(&User::name, std::string('pattern')).escape('%')") {
             auto lk = like(&User::name, std::string("pattern")).escape("%");
@@ -610,7 +626,7 @@ TEST_CASE("Node tuple") {
             using NodeTuple = node_tuple_t<Like>;
             using Expected = tuple<decltype(&User::name), std::string, const char*>;
             static_assert(is_same<NodeTuple, Expected>::value,
-                          "like(&User::name, std::string(\"pattern\")).escape(\"%\")");
+                          R"(like(&User::name, std::string("pattern")).escape("%"))");
         }
     }
     SECTION("order_by_t") {
@@ -622,7 +638,7 @@ TEST_CASE("Node tuple") {
             STATIC_REQUIRE(is_same<node_tuple_t<decltype(order_by(""))>, tuple<const char*>>::value);
         }
         SECTION("positional ordinal") {
-            STATIC_REQUIRE(is_same<node_tuple_t<decltype(order_by(1))>, tuple<>>::value);
+            STATIC_REQUIRE(is_same<node_tuple_t<decltype(order_by(1))>, tuple<literal_holder<int>>>::value);
         }
         SECTION("sole column alias") {
             STATIC_REQUIRE(is_same<node_tuple_t<decltype(order_by(get<colalias_a>()))>, tuple<>>::value);
@@ -630,12 +646,16 @@ TEST_CASE("Node tuple") {
         SECTION("column alias in expression") {
             STATIC_REQUIRE(is_same<node_tuple_t<decltype(order_by(get<colalias_a>() > 1))>, tuple<int>>::value);
         }
+        SECTION("multi") {
+            STATIC_REQUIRE(is_same<node_tuple_t<decltype(multi_order_by(order_by(""), order_by("")))>,
+                                   tuple<const char*, const char*>>::value);
+        }
     }
     SECTION("glob_t") {
         auto gl = glob(&User::name, "H*");
         using Glob = decltype(gl);
         using Tuple = node_tuple_t<Glob>;
-        static_assert(is_same<Tuple, tuple<decltype(&User::name), const char*>>::value, "glob(&User::name, \"H*\")");
+        static_assert(is_same<Tuple, tuple<decltype(&User::name), const char*>>::value, R"(glob(&User::name, "H*"))");
     }
     SECTION("between_t") {
         auto bet = between(&User::id, 10, 20);
@@ -656,7 +676,7 @@ TEST_CASE("Node tuple") {
             using Con = decltype(c);
             using Tuple = node_tuple_t<Con>;
             using Expected = tuple<int, const char*>;
-            static_assert(is_same<Tuple, Expected>::value, "not is_equal(20, \"20\")");
+            static_assert(is_same<Tuple, Expected>::value, R"(not is_equal(20, "20"))");
         }
         SECTION("not is_not_equal(&User::id, 15.0)") {
             auto c = not is_not_equal(&User::id, 15.0);
@@ -684,7 +704,7 @@ TEST_CASE("Node tuple") {
             using Con = decltype(c);
             using Tuple = node_tuple_t<Con>;
             using Expected = tuple<decltype(&User::id), std::string>;
-            static_assert(is_same<Tuple, Expected>::value, "not less_than(&User::id, std::string(\"6\"))");
+            static_assert(is_same<Tuple, Expected>::value, R"(not less_than(&User::id, std::string("6")))");
         }
         SECTION("not less_or_equal(&User::id, 10)") {
             auto c = not less_or_equal(&User::id, 10);
@@ -719,14 +739,14 @@ TEST_CASE("Node tuple") {
             using Con = decltype(c);
             using Tuple = node_tuple_t<Con>;
             using Expected = tuple<decltype(&User::name), const char*>;
-            static_assert(is_same<Tuple, Expected>::value, "not like(&User::name, \"*D*\")");
+            static_assert(is_same<Tuple, Expected>::value, R"(not like(&User::name, "*D*"))");
         }
         SECTION("not glob(&User::name, std::string('_A_'))") {
             auto c = not glob(&User::name, std::string("_A_"));
             using Con = decltype(c);
             using Tuple = node_tuple_t<Con>;
             using Expected = tuple<decltype(&User::name), std::string>;
-            static_assert(is_same<Tuple, Expected>::value, "not glob(&User::name, std::string(\"_A_\"))");
+            static_assert(is_same<Tuple, Expected>::value, R"(not glob(&User::name, std::string("_A_")))");
         }
         SECTION("not exists(select(&User::name, where(in(&User::id, {6, 7, 9}))))") {
             auto c = not exists(select(&User::name, where(in(&User::id, {6, 7, 9}))));
@@ -749,7 +769,7 @@ TEST_CASE("Node tuple") {
             auto f = upper("hi");
             using Fun = decltype(f);
             using Tuple = node_tuple_t<Fun>;
-            using ArgType = std::tuple_element_t<0, Fun::args_type>;
+            using ArgType = std::tuple_element_t<0, Fun::args_tuple>;
             static_assert(is_same<ArgType, const char*>::value, "upper arg[0]");
             using Expected = tuple<const char*>;
             static_assert(is_same<Tuple, Expected>::value, "upper");
@@ -955,7 +975,7 @@ TEST_CASE("Node tuple") {
         using ExpectedTuple = tuple<decltype(&User::name)>;
         STATIC_REQUIRE(is_same<Tuple, ExpectedTuple>::value);
     }
-    SECTION("function_call") {
+    SECTION("app_function_call") {
         struct Func {
             static const char* name();
             bool operator()(int value) const {
@@ -1041,6 +1061,93 @@ TEST_CASE("Node tuple") {
                                     int,
                                     column_pointer<cte_1, alias_holder<column_alias<'1'>>>>;
         STATIC_REQUIRE(std::is_same_v<Tuple, ExpectedTuple>);
+    }
+#endif
+#ifdef SQLITE_ORM_DBSTAT_SUPPORTED
+    SECTION("table-valued") {
+        auto expression = from(dbstat_table, dbstat_table("main", true));
+        using Tuple = typename node_tuple<decltype(expression)>::type;
+        STATIC_REQUIRE(is_same<Tuple, tuple<const char*, bool>>::value);
+    }
+#endif
+}
+
+/*
+ *  Every join is constrained - explicitly by ON or USING, or implicitly as CROSS JOIN and NATURAL JOIN are.
+ *  An implicit constraint has no nodes of its own.
+ */
+TEST_CASE("Node tuple of joins") {
+    using internal::node_tuple_t;
+    using internal::on_type_t;
+    using std::is_same;
+    using std::tuple;
+
+    struct User {
+        int id = 0;
+        std::string name;
+    };
+    using s = alias_s<User>;
+
+    SECTION("every join carries a constraint") {
+        STATIC_REQUIRE(polyfill::is_detected_v<on_type_t, decltype(cross_join<User>())>);
+        STATIC_REQUIRE(polyfill::is_detected_v<on_type_t, decltype(natural_join<User>())>);
+        STATIC_REQUIRE(polyfill::is_detected_v<on_type_t, decltype(join<User>(on(is_equal(&User::id, 1))))>);
+        STATIC_REQUIRE(polyfill::is_detected_v<on_type_t, decltype(left_join<User>(on(is_equal(&User::id, 1))))>);
+        STATIC_REQUIRE(polyfill::is_detected_v<on_type_t, decltype(left_outer_join<User>(on(is_equal(&User::id, 1))))>);
+        STATIC_REQUIRE(polyfill::is_detected_v<on_type_t, decltype(inner_join<User>(on(is_equal(&User::id, 1))))>);
+    }
+    SECTION("implicit constraint") {
+        STATIC_REQUIRE(is_same<node_tuple_t<decltype(cross_join<User>())>, tuple<>>::value);
+        STATIC_REQUIRE(is_same<node_tuple_t<decltype(natural_join<s>())>, tuple<>>::value);
+    }
+    SECTION("explicit constraint") {
+        using Join = decltype(left_join<s>(on(is_equal(&User::id, 5))));
+        STATIC_REQUIRE(is_same<node_tuple_t<Join>, tuple<decltype(&User::id), int>>::value);
+    }
+}
+
+/*
+ *  Every join operator, constrained explicitly or implicitly, is the one join node.
+ */
+TEST_CASE("Join operators are joins") {
+    using internal::implicit_join_constraint;
+    using internal::is_any_join_v;
+    using internal::node_tuple_t;
+    using internal::on_type_t;
+    using std::is_same;
+    using std::tuple;
+
+    struct User {
+        int id = 0;
+        std::string name;
+    };
+
+    SECTION("implicit constraint") {
+        STATIC_REQUIRE(is_any_join_v<decltype(join<User>())>);
+        STATIC_REQUIRE(is_same<on_type_t<decltype(join<User>())>, implicit_join_constraint>::value);
+        STATIC_REQUIRE(is_same<on_type_t<decltype(inner_join<User>())>, implicit_join_constraint>::value);
+        STATIC_REQUIRE(is_same<on_type_t<decltype(left_join<User>())>, implicit_join_constraint>::value);
+        STATIC_REQUIRE(is_same<on_type_t<decltype(left_outer_join<User>())>, implicit_join_constraint>::value);
+        STATIC_REQUIRE(is_same<node_tuple_t<decltype(left_join<User>())>, tuple<>>::value);
+        STATIC_REQUIRE(
+            is_same<decltype(left_join<User>()), internal::left_join_t<User, implicit_join_constraint>>::value);
+    }
+    SECTION("NATURAL") {
+        STATIC_REQUIRE(is_any_join_v<decltype(natural_inner_join<User>())>);
+        STATIC_REQUIRE(is_any_join_v<decltype(natural_left_join<User>())>);
+        STATIC_REQUIRE(is_any_join_v<decltype(natural_left_outer_join<User>())>);
+        STATIC_REQUIRE(is_same<on_type_t<decltype(natural_left_join<User>())>, implicit_join_constraint>::value);
+    }
+#if SQLITE_VERSION_NUMBER >= 3039000
+    SECTION("RIGHT and FULL") {
+        STATIC_REQUIRE(is_any_join_v<decltype(right_join<User>(using_(&User::id)))>);
+        STATIC_REQUIRE(is_any_join_v<decltype(right_outer_join<User>())>);
+        STATIC_REQUIRE(is_any_join_v<decltype(full_join<User>(using_(&User::id)))>);
+        STATIC_REQUIRE(is_any_join_v<decltype(full_outer_join<User>())>);
+        STATIC_REQUIRE(is_any_join_v<decltype(natural_right_join<User>())>);
+        STATIC_REQUIRE(is_any_join_v<decltype(natural_full_outer_join<User>())>);
+        STATIC_REQUIRE(is_same<node_tuple_t<decltype(full_join<User>(on(is_equal(&User::id, 1))))>,
+                               tuple<decltype(&User::id), int>>::value);
     }
 #endif
 }

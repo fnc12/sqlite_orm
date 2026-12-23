@@ -1,5 +1,6 @@
-#include <sqlite_orm/sqlite_orm.h>
 #include <catch2/catch_all.hpp>
+#include <sqlite_orm/sqlite_orm.h>
+#include <sqlite_orm/sqlite_orm_config.h>
 
 #include "prepared_common.h"
 
@@ -35,8 +36,8 @@ TEST_CASE("Prepared select") {
     storage.replace(User{2, "Shy'm"});
     storage.replace(User{3, "Maître Gims"});
 
-    storage.replace(UserAndVisit{2, 1, "Glad you came"});
-    storage.replace(UserAndVisit{3, 1, "Shine on"});
+    storage.insert(UserAndVisit{2, 1, "Glad you came"});
+    storage.insert(UserAndVisit{3, 1, "Shine on"});
 
     SECTION("const access to bindable") {
         auto statement = storage.prepare(select(10));
@@ -62,12 +63,10 @@ TEST_CASE("Prepared select") {
                 REQUIRE_THAT(rows, UnorderedEquals<std::nullptr_t>({nullptr}));
             }
             SECTION("optional") {
-#ifdef SQLITE_ORM_OPTIONAL_SUPPORTED
                 auto statement = storage.prepare(select(std::optional<int>()));
                 REQUIRE(get<0>(statement) == std::nullopt);
                 auto rows = storage.execute(statement);
                 REQUIRE_THAT(rows, UnorderedEquals<std::optional<int>>({std::nullopt}));
-#endif
             }
         }
         SECTION("by ref") {
@@ -165,7 +164,7 @@ TEST_CASE("Prepared select") {
             }
             SECTION("execute") {
                 auto rows = storage.execute(statement);
-                REQUIRE_THAT(rows, UnorderedEquals<int>({1, 2, 3}));
+                REQUIRE_THAT(rows, UnorderedEquals<int64>({1, 2, 3}));
             }
         }
     }
@@ -194,7 +193,7 @@ TEST_CASE("Prepared select") {
             }
             SECTION("execute") {
                 auto rows = storage.execute(statement);
-                REQUIRE_THAT(rows, UnorderedEquals<int>({1, 3}));
+                REQUIRE_THAT(rows, UnorderedEquals<int64>({1, 3}));
             }
         }
         SECTION("by ref") {
@@ -209,7 +208,7 @@ TEST_CASE("Prepared select") {
             }
             SECTION("execute") {
                 auto rows = storage.execute(statement);
-                REQUIRE_THAT(rows, UnorderedEquals<int>({1, 3}));
+                REQUIRE_THAT(rows, UnorderedEquals<int64>({1, 3}));
             }
         }
     }
@@ -226,7 +225,7 @@ TEST_CASE("Prepared select") {
             }
             SECTION("execute") {
                 auto rows = storage.execute(statement);
-                REQUIRE_THAT(rows, UnorderedEquals<int>({1}));
+                REQUIRE_THAT(rows, UnorderedEquals<int64>({1}));
             }
         }
         SECTION("by ref") {
@@ -245,7 +244,7 @@ TEST_CASE("Prepared select") {
             }
             SECTION("execute") {
                 auto rows = storage.execute(statement);
-                REQUIRE_THAT(rows, UnorderedEquals<int>({1}));
+                REQUIRE_THAT(rows, UnorderedEquals<int64>({1}));
             }
         }
     }
@@ -258,7 +257,7 @@ TEST_CASE("Prepared select") {
         }
         SECTION("execute") {
             auto rows = storage.execute(statement);
-            std::vector<std::tuple<int, std::string>> expected;
+            std::vector<std::tuple<int64, std::string>> expected;
             expected.push_back(std::make_tuple(1, "Team BS"));
             expected.push_back(std::make_tuple(2, "Shy'm"));
             expected.push_back(std::make_tuple(3, "Maître Gims"));
@@ -276,7 +275,7 @@ TEST_CASE("Prepared select") {
             }
             SECTION("execute") {
                 auto rows = storage.execute(statement);
-                std::vector<std::tuple<std::string, int>> expected;
+                std::vector<std::tuple<std::string, int64>> expected;
                 expected.push_back(std::make_tuple("Shy'm", 2));
                 REQUIRE_THAT(rows, UnorderedEquals(expected));
             }
@@ -298,7 +297,7 @@ TEST_CASE("Prepared select") {
             }
             SECTION("execute") {
                 auto rows = storage.execute(statement);
-                std::vector<std::tuple<std::string, int>> expected;
+                std::vector<std::tuple<std::string, int64>> expected;
                 expected.push_back(std::make_tuple("Shy'm", 2));
                 REQUIRE_THAT(rows, UnorderedEquals(expected));
             }
@@ -342,7 +341,7 @@ TEST_CASE("Prepared select") {
         }
         SECTION("execute") {
             auto rows = storage.execute(statement);
-            std::vector<std::tuple<User, int, std::string, User>> expected;
+            std::vector<std::tuple<User, int64, std::string, User>> expected;
             expected.push_back({User{1, "Team BS"}, 1, "Team BS", User{1, "Team BS"}});
             expected.push_back({User{2, "Shy'm"}, 2, "Shy'm", User{2, "Shy'm"}});
             expected.push_back({User{3, "Maître Gims"}, 3, "Maître Gims", User{3, "Maître Gims"}});
@@ -373,11 +372,17 @@ TEST_CASE("Prepared select") {
             decltype(User::id) id = 0;
             decltype(User::name) name;
 
+#ifndef SQLITE_ORM_CPP_AGGREGATE_PAREN_INIT_SUPPORTED
             Z(decltype(id) id, decltype(name) name) : id{id}, name{std::move(name)} {}
+#endif
 
+#ifdef SQLITE_ORM_CPP_DEFAULT_COMPARISONS_SUPPORTED
+            bool operator==(const Z&) const = default;
+#else
             bool operator==(const Z& z) const {
                 return this->id == z.id && this->name == z.name;
             }
+#endif
         };
         constexpr auto z_struct = struct_<Z>(&User::id, &User::name);
         auto statement = storage.prepare(select(z_struct));
@@ -409,7 +414,8 @@ TEST_CASE("Prepared select") {
 TEST_CASE("dumping") {
     auto storage = make_storage("");
 
-    std::string value, expected;
+    std::string value;
+    std::string expected;
 
     SECTION("expression") {
         auto expression = select(1);
@@ -442,7 +448,6 @@ TEST_CASE("dumping") {
         }
     }
 #if SQLITE_VERSION_NUMBER >= 3020000
-#ifdef SQLITE_ORM_INLINE_VARIABLES_SUPPORTED
     SECTION("with bound pointer") {
         int64 lastSelectedId;
         auto statement = storage.prepare(select(bind_carray_pointer_statically(&lastSelectedId)));
@@ -459,7 +464,6 @@ TEST_CASE("dumping") {
             expected = "SELECT NULL";
         }
     }
-#endif
 #endif
     REQUIRE(value == expected);
 }
